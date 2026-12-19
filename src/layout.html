@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>凌空 2.5 · AEROSTRIKE | 第一人称羽毛球</title>
+<meta name="theme-color" content="#061219">
+<link rel="icon" href="data:,">
+<style>/*CSS*/</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <symbol id="mark" viewBox="0 0 48 44"><path fill="currentColor" d="M13 0h13L10 31H4zM29 4h11L15 33h-4zM41 12h7L19 35l-3-1zM3 33l11 5C8 50-4 40 3 33"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+  <symbol id="trophy" viewBox="0 0 24 24"><path d="M6 3h12v5q0 8-6 8T6 8V3M6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 4v5m-5 0h10"/></symbol>
+  <symbol id="focus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></symbol>
+  <symbol id="chart" viewBox="0 0 24 24"><path d="M3 20h18M5 16V9m7 7V4m7 12V7" stroke-width="2.5"/></symbol>
+  <symbol id="options" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h5m4 0h9"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6m-6 0H3v-6"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 3v18l14-9z"/></symbol>
+  <symbol id="stop" viewBox="0 0 24 24"><path stroke-width="4" d="M8 4v16m8 0V4"/></symbol>
+  <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.4.9-2 1.3-2 3m0 2v1.4"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+<symbol id="shirt" viewBox="0 0 24 24"><path d="M8 3 2 6 4 12 7 11 7 21H17V11L20 12 22 6 16 3Q12 9 8 3Z"/></symbol>
+<symbol id="cube" viewBox="0 0 24 24"><path d="M12 2 21 7V17L12 22 3 17V7ZM3 7 12 12 21 7M12 12V22M8 4.5 17 9.5"/></symbol>
+<symbol id="orbit" viewBox="0 0 24 24"><path d="M19 5C10 1 0 8 3 13S22 19 22 11Q22 8 17 7M19 2V6H15M8 7V18L12 21 16 18V10Z"/></symbol>
+<symbol id="spark" viewBox="0 0 24 24"><path d="M12 2L14.6 9.4 22 12 14.6 14.6 12 22 9.4 14.6 2 12 9.4 9.4ZM4 3V7M2 5H6"/></symbol>
+<symbol id="bat" viewBox="0 0 24 24"><path d="M9 15C6 12 8 7 11 4 18-2 26 6 20 13 17 16 12 18 9 15ZM9 15 2 22M3 20 4 21"/></symbol>
+<symbol id="duo" viewBox="0 0 24 24"><path d="M11 8A4 4 0 1 1 3 8 4 4 0 0 1 11 8ZM1 21V19Q1 14 7 14T13 19V21M15 4A4 4 0 0 1 15 12M16 14Q22 14 22 19V21"/></symbol>
+<symbol id="modes" viewBox="0 0 24 24"><path d="M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M6 9L12 15 18 9"/></symbol>
+<symbol id="bolt" viewBox="0 0 24 24"><path d="M14 2 4 14H11L10 22 20 9H13Z"/></symbol></defs></svg>
+<canvas id="court"></canvas>
+<div id="menu">
+  <video id="poster" loop muted playsinline preload="auto" aria-label="羽毛球动画《海风过网》，轻点画面或按 Esc 返回"></video>
+  <div class="movieControls">
+    <button id="watch" aria-label="播放无字动画《海风过网》" title="从头带声播放，点击画面或按 Esc 返回"><svg><use href="#play"/></svg>海风过网</button>
+    <button id="movieMotion" aria-label="暂停背景动画"><svg><use href="#stop"/></svg></button>
+  </div>
+  <header>
+    <div class="brand"><svg><use href="#mark"/></svg><i>AEROSTRIKE</i><strong class="edition">2.5</strong></div>
+    <nav>
+      <button data-op="kit"><svg><use href="#shirt"/></svg>球员装备</button>
+      <button data-op="wear"><svg><use href="#cube"/></svg>3D 工坊</button>
+      <button data-op="stats"><svg><use href="#chart"/></svg>战绩</button>
+      <button data-op="help"><svg><use href="#help"/></svg>操作</button>
+      <button data-op="options" aria-label="设置" title="设置"><svg><use href="#options"/></svg></button>
+      <button data-op="expand" aria-label="全屏" title="全屏 U"><svg><use href="#expand"/></svg></button>
+    </nav>
+  </header>
+  <main>
+    <div id="title">
+      <h1 aria-label="凌空">
+        <svg class="word" viewBox="0 0 374 149" role="img" aria-label="凌空">
+          <g fill="currentColor" stroke="none" transform="translate(42 3) skewX(-15)">
+            <path d="M-3 8 28 21v23L-3 29zM-8 99l38-47-2 34-37 48z"/>
+            <path d="M38 14h39V0h25v14h42l-2 17h-40v8h50l-2 17H37l-6-1 2-16h44v-8H36z"/>
+            <path d="M55 54h24C72 68 49 80 31 82l7-15zm36 0h22l3 8q3 6 29 3l-5 15q-38 4-44-9z"/>
+            <path fill-rule="evenodd" d="M82 66h23l-7 11h39l-2 15q-8 12-26 23 16 6 44 8l-9 18q-35-4-59-15-26 10-68 15l8-18q26-3 41-8l-11-10-28 8 6-17q31-8 49-30zm-5 28 11 10 16-10z"/>
+            <path d="M179 15h56l-7-14h30l7 14h54l-2 38h-24l1-19h-92l-1 19h-24z"/>
+            <path d="M217 39h26q-11 22-69 34l5-15q25-6 38-19zm36 0h24q10 13 38 18l-1 17q-41-7-61-35z"/>
+            <path d="M185 75h124l-2 19h-49l-1 25h62l-4 20H166l4-20h61l1-25h-50z"/>
+          </g>
+          <path fill="var(--red)" stroke="none" d="M334 124h32l-18 18h-29z"/>
+        </svg>
+      </h1>
+      <div class="sub">第一人称羽毛球<span></span><em>BADMINTON</em></div>
+    </div>
+    <div id="quick">
+      <div class="tune">
+        <button data-op="level" title="更换对手"><small>对手</small><b id="level"></b><svg><use href="#down"/></svg></button>
+        <button data-op="goal" title="切换局分"><b id="goal"></b><svg><use href="#down"/></svg></button>
+      </div>
+      <div class="matchButtons">
+        <button class="primary" data-op="single"><svg><use href="#play"/></svg><span>快速对战</span></button>
+        <button class="pairs" data-op="doubles"><svg><use href="#duo"/></svg>双打 <i>2V2</i></button>
+      </div>
+    </div>
+  </main>
+  <footer>
+  <button data-op="standard"><svg><use href="#trophy"/></svg><span>三局两胜<small>15 分标准赛</small></span><svg><use href="#next"/></svg></button>
+  <button data-op="online"><svg><use href="#duo"/></svg><span>好友对战<small>创建或加入房间</small></span><svg><use href="#next"/></svg></button>
+  <button data-op="drill"><svg><use href="#focus"/></svg><span>训练馆<small>教学与每周挑战</small></span><svg><use href="#next"/></svg></button>
+  <button data-op="more"><svg><use href="#modes"/></svg><span>更多比赛<small>巡回赛与战术玩法</small></span><svg><use href="#next"/></svg></button>
+  </footer>
+</div>
+<div id="hud" hidden>
+  <div id="touchPad">
+    <div id="movePad" class="stick" role="group" aria-label="移动摇杆">
+      <div class="knob"><svg viewBox="0 0 24 24"><path d="m8 6 4-4 4 4m0 12-4 4-4-4M6 8l-4 4 4 4m12-8 4 4-4 4"/></svg></div><span>移动</span>
+    </div>
+    <div id="aimPad" class="stick" role="group" aria-label="落点摇杆">
+      <div class="knob"><svg><use href="#focus"/></svg></div><span>落点</span>
+    </div>
+    <button id="autoRun" aria-pressed="true"><i></i>自动跑位</button>
+    <div id="strokes">
+      <button data-hit="long"><svg viewBox="0 0 24 24"><path d="M3 21Q6 2 21 4m-5-2 5 2-3 5"/></svg><span>高远</span></button>
+      <button data-hit="touch"><svg viewBox="0 0 24 24"><path d="M3 11Q19 1 19 20m-5-4 5 4 3-5"/></svg><span>吊球</span></button>
+      <button data-hit="attack"><svg><use href="#bat"/></svg><span>进攻</span></button>
+      <button data-hit="rush" aria-label="大招"><svg><use href="#bolt"/></svg><span>大招</span><b>0%</b></button>
+    </div>
+  </div>
+  <div id="board">
+    <div class="matchtype"><svg><use href="#mark"/></svg><span id="mode"></span></div>
+    <div class="team" id="pl"><span id="myname">你</span><i></i><b id="pScore">0</b></div>
+    <div class="team" id="op"><span id="rival"></span><i></i><b id="aScore">0</b></div>
+    <div id="status"></div><div id="equip"></div><div id="task"></div>
+  </div>
+  <button id="rotate" data-op="rotate" aria-label="切换横竖屏" title="切换横竖屏"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="4" width="10" height="16" rx="2" transform="rotate(-38 12 12)"/><path d="M2 8V3h5M2 3l2.5 2.5M22 16v5h-5m5 0-2.5-2.5"/></svg></button>
+  <div id="top">
+    <button data-op="expand" title="全屏 U" aria-label="全屏"><svg><use href="#expand"/></svg></button>
+    <button data-op="pause" title="暂停 Esc" aria-label="暂停"><svg><use href="#stop"/></svg></button>
+  </div>
+  <div id="stats"><span id="pace"></span><span id="count"></span></div>
+  <div id="cinema" hidden><strong></strong><small></small></div>
+  <div id="grade" hidden></div><div id="lineCall" hidden></div>
+  <div id="birdHalo" hidden></div><div id="ret"></div><div id="footCue" hidden><i>➜</i><b></b></div>
+  <div id="flash"></div>
+  <div id="skillPulse" hidden><span></span></div>
+  <div id="offscreen" hidden>➤</div>
+  <div id="win"><div id="verdict"></div><div id="reason"></div><div id="work"></div><div id="interval"></div></div>
+  <div id="energy"><label><span>体能 <b>100%</b></span><strong>充沛</strong><button id="assist" data-op="footwork" title="切换松键微调、自动跑位或纯手动"></button></label><div><i></i></div><em></em><div id="focusBar"><i></i></div><span id="focusTip"></span></div>
+  <div id="timing"><div id="tip"></div><div id="meter"><span></span><i></i></div></div>
+  <div id="message"></div>
+  <div id="guide"></div>
+  <div id="map"><canvas width="256" height="422" aria-label="全场俯视图"></canvas><span id="mapLabel">落点</span></div>
+</div>
+<div id="fullHint" role="status" hidden></div>
+<div id="connect" hidden></div><div id="replay" hidden><em>REPLAY　/　0.52 ×</em><button data-op="endReplay">退出慢放　<kbd>Esc</kbd></button><div></div></div>
+<div id="overlay" hidden><section role="dialog" aria-modal="true" aria-labelledby="dialogTitle"></section></div>
+<div id="loading" hidden>正在进入球馆</div>
+<noscript>请启用 JavaScript 和 WebGL 2 运行游戏。</noscript>
+<script>/*JS*/</script></body></html>

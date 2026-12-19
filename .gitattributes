@@ -1,0 +1,16 @@
+* text=auto
+*.css text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.md text eol=lf
+*.cmd text eol=crlf
+# Generated bundles include embedded shaders, licenses and large binary payloads.
+index.html -text -diff linguist-generated=true
+play.html -text -diff linguist-generated=true
+*.webm binary
+*.mp4 binary
+*.jpg binary
+*.png binary
+*.ttf binary
+*.mp3 binary
+*.wav binary

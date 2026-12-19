@@ -1,0 +1,125 @@
+<style>
+  #remixBar {
+    position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 10000;
+    display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+    background: rgba(6, 12, 24, 0.86); backdrop-filter: blur(10px);
+    border: 1px solid rgba(56, 189, 248, 0.42); border-radius: 999px;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.55); font: 700 13px/1 "Segoe UI", sans-serif; color: #e2e8f0;
+  }
+  #remixBar .tag { color: #34d399; font-family: Consolas, monospace; padding: 0 6px; letter-spacing: 0.4px; }
+  #remixBar button {
+    border: 1px solid rgba(148,163,184,0.35); background: rgba(30,41,59,0.75); color: #e2e8f0;
+    font: 700 12px/1 "Segoe UI", sans-serif; padding: 6px 11px; border-radius: 999px; cursor: pointer;
+    transition: all .15s ease;
+  }
+  #remixBar button.on { background: #34d399; color: #04130d; border-color: #34d399; }
+  #remixBar button.on.vr { background: #38bdf8; color: #04101c; border-color: #38bdf8; }
+  #remixBar button.on.cyber { background: linear-gradient(90deg, #ff2e93, #00f5ff); color: #080414; border-color: transparent; }
+  #remixBar a { color: #94a3b8; text-decoration: none; font: 600 12px Consolas, monospace; padding: 0 6px; }
+  #remixBar a:hover { color: #f8fafc; }
+  #vrDivider {
+    position: fixed; inset: 0; pointer-events: none; z-index: 9996; display: none;
+    grid-template-columns: 1fr 1fr;
+  }
+  #vrDivider.on { display: grid; }
+  #vrDivider .eye { position: relative; box-shadow: inset 0 0 70px rgba(0,0,0,0.45); }
+  #vrDivider .eye:first-child { border-right: 2px solid rgba(56,189,248,0.85); }
+  #vrDivider .elbl {
+    position: absolute; top: 56px; left: 50%; transform: translateX(-50%);
+    background: rgba(6,12,24,0.82); border: 1px solid rgba(56,189,248,0.55); color: #38bdf8;
+    font: 700 12px Consolas, monospace; padding: 4px 10px; border-radius: 6px; white-space: nowrap;
+  }
+  @media (max-width: 720px) { #remixBar .tag, #remixBar a { display: none; } }
+</style>
+<div id="vrDivider">
+  <div class="eye"><div class="elbl">LEFT EYE · WebXR 6DoF · IPD 64mm</div></div>
+  <div class="eye"><div class="elbl">RIGHT EYE · 1:1 SI METERS</div></div>
+</div>
+<div id="remixBar">
+  <span class="tag">AI REMIX</span>
+  <button id="btnEn" class="on" title="Mod #1: Instant English Localization">EN UI</button>
+  <button id="btnVr" class="vr" title="Mod #2: WebXR / Stereoscopic Dual-Eye VR">VR Stereo</button>
+  <button id="btnCyber" class="cyber" title="Mod #3: Midnight Cyber-Court + Hyper Trail">Cyber Court</button>
+  <a href="https://github.com/yangwei251003/aerostrike-v2" target="_blank" rel="noopener">MIT Source ↗</a>
+</div>
+<script>
+(function(){
+  const qs = new URLSearchParams(location.search);
+  window.__enMode = qs.get('lang') !== 'zh';
+  window.__vrStereo = qs.get('vr') === '1';
+  window.__cyberMode = qs.get('cyber') !== '0' && qs.get('cyber') === '1';
+
+  const MAP = [
+    ['第一人称羽毛球', 'FIRST-PERSON 3D'],
+    ['球员装备', 'Loadout'], ['3D 工坊', '3D Workshop'], ['战绩', 'Stats'], ['操作', 'Controls'],
+    ['对手', 'Rival'], ['快速对战', 'Quick Match'], ['双打', 'Doubles'],
+    ['三局两胜', 'Best of 3'], ['15 分标准赛', '15-Point Standard'],
+    ['好友对战', 'Multiplayer'], ['创建或加入房间', 'Create or Join Room'],
+    ['训练馆', 'Training Gym'], ['教学与每周挑战', 'Drills & Weekly Puzzles'],
+    ['更多比赛', 'More Modes'], ['巡回赛与战术玩法', 'Tour & Tactical Modes'],
+    ['海风过网', 'Intro Short'],
+    ['5 分局', '5 Pts'], ['11 分局', '11 Pts'], ['15 分局', '15 Pts'], ['21 分局', '21 Pts'],
+    ['入门', 'Rookie'], ['进阶', 'Pro'], ['大师', 'Master'],
+    ['林澈', 'Lin Che'], ['陆川', 'Lu Chuan'], ['韩朔', 'Han Shuo'], ['许遥', 'Xu Yao'],
+    ['你', 'You'], ['我方', 'You'], ['搭档', 'Partner'],
+    ['快打', 'QUICK'], ['双打对决', 'DOUBLES'], ['均衡', 'Balanced'], ['疾风', 'Speed'],
+    ['体能', 'Stamina'], ['充沛', 'Fresh'], ['稳定', 'Steady'], ['疲劳', 'Tired'],
+    ['自动跑位', 'Auto Move'], ['松键微调', 'Assist Move'], ['纯手动', 'Manual'], ['微调中', 'Adjusting'],
+    ['正在跑位', 'Moving'], ['点击发球', 'Click to Serve'], ['准备接发', 'Ready to Receive'],
+    ['现在击球！', 'STRIKE NOW!'], ['高球 · 可进攻', 'High Ball · Smash!'], ['可以回球', 'Return Ready'],
+    ['击球质量', 'Shot Quality'], ['能量', 'Focus'], ['触球', 'Timing'], ['落点', 'Aim'],
+    ['正手平抽', 'Forehand Drive'], ['反手平抽', 'Backhand Drive'],
+    ['正手高远', 'Forehand Clear'], ['正手杀球', 'Forehand Smash'], ['重杀', 'Power Smash'],
+    ['正手吊球', 'Forehand Drop'], ['网前搓球', 'Net Spin'], ['精准', 'PERFECT'],
+    ['偏早', 'Early'], ['偏晚', 'Late'], ['约', '~'], ['完美', 'PERFECT'], ['出界', 'OUT'], ['下网', 'NET'],
+    ['走位', 'Move'], ['长球', 'Clear'], ['短球', 'Drop'], ['进攻', 'Smash'], ['指南', 'Help'],
+    ['左键', 'LMB'], ['右键', 'RMB'], ['空格', 'Space'], ['发球目标', 'Serve Box'],
+    ['你接球', 'Incoming'], ['落地位置', 'Landing'], ['全场 2V2', 'Court 2V2'],
+    ['变向', 'Cuts'], ['消耗', 'Drain'], ['流星换线', 'Meteor Drive'], ['发往对面右区', 'Serve Right Box'],
+    ['发往对面左区', 'Serve Left Box'], ['亮区有效', 'Target Lit Box'],
+    ['长发', 'Deep Serve'], ['短发', 'Short Serve'], ['你发球', 'Your Serve'], ['鼠标控制落点', 'Mouse Aims'],
+    ['已引拍', 'Swing Ready'], ['已到位 · 等待来球', 'In Position · Wait'], ['空挥', 'Miss'],
+    ['球衣', 'Jersey'], ['球拍', 'Racket'], ['羽毛球', 'Shuttle'], ['击球特效', 'Impact FX'],
+    ['主场', 'Home'], ['已装备', 'Equipped'], ['可试用', 'Preview'], ['应用整套搭配', 'Apply Kit'],
+    ['带入训练馆试用', 'Test in Gym'], ['复位', 'Reset'], ['旋转', 'Spin'], ['试挥', 'Swing'],
+    ['准备', 'Ready'], ['正手', 'Forehand']
+  ];
+  const ORIG = new WeakMap();
+  function walk(node){
+    if(node.id === 'remixBar' || node.id === 'vrDivider') return;
+    if(node.nodeType === 3){
+      if(!ORIG.has(node) && /[\u4e00-\u9fff]/.test(node.nodeValue)) ORIG.set(node, node.nodeValue);
+      if(window.__enMode){
+        let s = node.nodeValue;
+        if(/[\u4e00-\u9fff]/.test(s)){
+          for(const [zh, en] of MAP) if(s.includes(zh)) s = s.split(zh).join(en);
+          if(s !== node.nodeValue) node.nodeValue = s;
+        }
+      } else if(ORIG.has(node) && node.nodeValue !== ORIG.get(node)){
+        node.nodeValue = ORIG.get(node);
+      }
+    } else if(node.nodeType === 1){
+      for(let c = node.firstChild; c; c = c.nextSibling) walk(c);
+    }
+  }
+  function syncUI(){
+    document.getElementById('btnEn').classList.toggle('on', window.__enMode);
+    document.getElementById('btnVr').classList.toggle('on', window.__vrStereo);
+    document.getElementById('btnCyber').classList.toggle('on', window.__cyberMode);
+    document.getElementById('vrDivider').classList.toggle('on', window.__vrStereo);
+    if(window.__applyCyberVenue) window.__applyCyberVenue(window.__cyberMode);
+    if(window.__applyCyberTrail) window.__applyCyberTrail(window.__cyberMode);
+    if(window.__applyCyberScene) window.__applyCyberScene(window.__cyberMode);
+    walk(document.body);
+  }
+  window.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('btnEn').onclick = (e) => { e.stopPropagation(); window.__enMode = !window.__enMode; syncUI(); };
+    document.getElementById('btnVr').onclick = (e) => { e.stopPropagation(); window.__vrStereo = !window.__vrStereo; syncUI(); };
+    document.getElementById('btnCyber').onclick = (e) => { e.stopPropagation(); window.__cyberMode = !window.__cyberMode; syncUI(); };
+    const mo = new MutationObserver(() => { if(window.__enMode) walk(document.body); });
+    mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+    setInterval(() => { if(window.__enMode) walk(document.body); }, 220);
+    syncUI();
+  });
+})();
+</script>

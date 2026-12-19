@@ -1,0 +1,19 @@
+{
+  "name": "aerostrike-remix",
+  "version": "2.5.0",
+  "description": "AeroStrike v2.5 AI Remix — Live English Localization + WebXR/Stereo VR + Cyber-Court Mod (based on yangwei251003/aerostrike-v2, MIT)",
+  "scripts": {
+    "test": "node --test",
+    "build": "node build.mjs",
+    "start": "node server.mjs"
+  },
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "three": "^0.180.0",
+    "ws": "^8.23.3"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.12"
+  }
+}
