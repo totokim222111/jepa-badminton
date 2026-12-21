@@ -210,7 +210,20 @@ export class Match {
       this.serving = who
       const a = this.actors[who]
       a.vx = a.vz = 0
-      this.ball = { x: a.x + (who === 2 ? 0.32 : -0.32), z: a.z + (who === 2 ? -0.59 : 0.59), y: 1.06 }
+      this.placeServe()
+    }
+  }
+  placeServe() {
+    const a = this.actors[this.serving],
+      sign = this.serving === 2 ? -1 : 1
+    // Keep the cork under the fingertips, then let it fall for 180 ms.
+    const fall = clamp(this.t - 1.14, 0, 0.18)
+    const u = clamp(this.t / 0.78)
+    const present = u * u * (3 - 2 * u)
+    this.ball = {
+      x: a.x + sign * (0.088 - 0.2 * present - 0.55 * fall),
+      z: a.z + sign * (0.29 + 0.119 * present + 0.58 * fall),
+      y: 1.12 + 0.099 * present - 4.905 * fall * fall,
     }
   }
   serve(stroke) {
@@ -283,7 +296,11 @@ export class Match {
     this.partnerBall = this.incoming && this.mode === 1 && f.target.x * this.sign < -0.96
     this.last = f.kind
     this.speed = f.speed * 3.6
-    if (index >= 0) this.actors[index].hit = { p: this.ball, at: this.clock }
+    if (index >= 0) {
+      const a = this.actors[index]
+      if (!a.hit || a.hit.at !== this.clock) a.hit = { p: this.ball, at: this.clock, motion: 'serve' }
+      a.hit.kind = f.kind
+    }
     this.emit('impact', index, f, edge)
     this.plan = null
     if (!this.incoming || this.partnerBall) this.planReturn()
@@ -305,13 +322,18 @@ export class Match {
       const a = this.actors[i],
         style = styles[a.id],
         skill = partner ? 0.76 : this.skill
-      const aimHeight = a.id === 1 ? 2.08 : a.id === 2 ? 1.26 : 1.68
+      const aimHeight = a.id === 1 ? 2.27 : a.id === 2 ? 1.18 : 1.78
       const dir = partner ? -1 : 1
       const delay = 0.25 - 0.175 * skill
       for (const p of f.frames) {
-        if (p.t <= f.crossing || p.vy > 0 || p.y < 0.65 || p.y > 2.18) continue
-        const tx = p.x + 0.32 * dir,
-          tz = p.z - 0.54 * dir
+        if (p.t <= f.crossing || p.vy > 0 || p.y < 0.65 || p.y > 2.34) continue
+        // The right racket arm is on local -X. Approach on the other foot for a backhand.
+        const high = p.y > 1.73,
+          low = p.y < 1.09
+        const back = !high && (p.x - a.x) * dir > 0.16
+        const motion = high ? 'overhead' : back ? (low ? 'backLow' : 'backhand') : low ? 'low' : 'drive'
+        const tx = p.x + dir * (high ? 0.32 : back ? -0.56 : low ? 0.81 : 0.55)
+        const tz = p.z - dir * (high ? 0.36 : low ? 0.74 : 0.61)
         const dist = Math.hypot(tx - a.x, tz - a.z)
         const speed = style.speed * (3.45 + skill * 3.35)
         const late = Math.max(0, dist - speed * Math.max(0, p.t / this.rate - delay))
@@ -322,7 +344,17 @@ export class Match {
           (a.id === 1 && Math.abs(p.z) < 2 ? 0.25 : 0)
         if (cost < best) {
           best = cost
-          this.plan = { i, p, tx, tz, delay, speed, reach: style.reach * (0.46 + skill * 0.33), skill }
+          this.plan = {
+            i,
+            p,
+            tx,
+            tz,
+            motion,
+            delay,
+            speed,
+            reach: style.reach * (0.46 + skill * 0.33),
+            skill,
+          }
         }
       }
     }
@@ -426,6 +458,10 @@ export class Match {
         x = side * 1.26
         z = this.plan.tz < -3.7 ? -2.5 : -4.85
       }
+      if (!plan && a.hit && this.clock - a.hit.at < 0.15) {
+        x = a.x
+        z = a.z
+      }
       const dx = x - a.x,
         dz = z - a.z,
         d = Math.hypot(dx, dz)
@@ -442,7 +478,11 @@ export class Match {
     this.clock += dt
     this.move(dt)
     if (this.phase === 'ready') {
-      if (this.auto && (this.t += dt) > 1.32) this.returnBall(this.serving, true)
+      if (this.auto) {
+        this.t += dt
+        this.placeServe()
+        if (this.t >= 1.32) this.returnBall(this.serving, true)
+      }
       return
     }
     if (this.phase === 'point') {
@@ -462,8 +502,14 @@ export class Match {
     if (p && this.t >= p.p.t) {
       const a = this.actors[p.i],
         err = Math.hypot(a.x - p.tx, a.z - p.tz)
+      // Keep the chosen stroke going through impact, even on a miss.
+      a.hit = { at: this.clock, p: p.p, motion: p.motion }
       this.plan = null
-      if (err < p.reach && (this.mode === 2 || p.i === 2 || this.rand() > 0.15 * (1 - p.skill) ** 2)) {
+      if (
+        err < p.reach &&
+        (!this.contactCheck || this.contactCheck(a, p.i, dt)) &&
+        (this.mode === 2 || p.i === 2 || this.rand() > 0.15 * (1 - p.skill) ** 2)
+      ) {
         this.ball = p.p
         this.returnBall(p.i)
         return

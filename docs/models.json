@@ -1,11 +1,11 @@
 {
   "chatjip": {
-    "source": "chatjip-game-jacket-final.glb",
-    "original": "387ef84149003800007e38efa2a853ac3c27cf6d3b7d2ebca3202795ad228d59",
-    "bytes": 878392,
-    "hash": "4137d0214bfff7e5048199f0d56bae75d22082e95953e7647c7a4863b41d9f55",
-    "tris": 24489,
-    "draws": 1,
+    "source": "chatjip-game-no-jacket-final.glb",
+    "original": "55287ee778408a5e18fa14a6055ae68de741ef06647739d3f6dcf1384155d8e4",
+    "bytes": 835424,
+    "hash": "6cff388b7e244d265ccbe9c4aa96bcfe15e0a3fc98764c92e5d9be2496c8248b",
+    "tris": 30001,
+    "draws": 2,
     "joints": 92
   },
   "gemhwang": {

@@ -12,9 +12,10 @@ const io = new NodeIO()
   .registerExtensions(ALL_EXTENSIONS)
   .registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder })
 const hash = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
-const report = {}
+const report = process.argv[3] ? JSON.parse(fs.readFileSync('docs/models.json', 'utf8')) : {}
 for (const id of ['chatjip', 'gemhwang', 'claude']) {
-  const source = id + '-game-' + (id === 'chatjip' ? 'jacket-' : '') + 'final.glb'
+  if (process.argv[3] && id !== process.argv[3]) continue
+  const source = id + '-game-' + (id === 'chatjip' ? 'no-jacket-' : '') + 'final.glb'
   const path = process.argv[2] + '/' + id + '/game/' + source
   const doc = await io.read(path),
     root = doc.getRoot()

@@ -6,6 +6,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { makeRacket } from '../src/arms/racket.js'
 import { createCharacterPhysics } from './character-physics.mjs'
 import { clamp } from '../src/flight.js'
+import { sampleStroke, Footwork, windowed, ease } from './motion.js'
+import { makeArc } from './swing-arc.js'
 import { cast } from './game.js'
 
 const V = T.Vector3,
@@ -34,6 +36,29 @@ function aim(o, child, goal) {
   pos(child, there)
   turn(o, q0.setFromUnitVectors(there.sub(here).normalize(), to.copy(goal).sub(here).normalize()))
 }
+// Move the previous bone orientation onto the solved axis, then unwind
+// only the twist about that axis. This keeps the endpoint fixed even when
+// the palm pole and the shaft coincide during pronation.
+function twistControl(joint, axisLocal) {
+  const prev = q(),
+    current = q(),
+    carry = q(),
+    from = v(),
+    dest = v()
+  return (dt, reset, rate) => {
+    joint.getWorldQuaternion(current)
+    if (reset) {
+      prev.copy(current)
+      return
+    }
+    from.copy(axisLocal).applyQuaternion(prev)
+    dest.copy(axisLocal).applyQuaternion(current)
+    carry.setFromUnitVectors(from, dest).multiply(prev)
+    prev.copy(carry).rotateTowards(current, dt * rate)
+    joint.quaternion.copy(joint.parent.getWorldQuaternion(q1).invert()).multiply(prev)
+    joint.updateMatrixWorld(true)
+  }
+}
 // Two-link IK in actor space, adapted from JEPA Table Tennis.
 function chain(B, side, leg = false) {
   const [base, mid, tip] = (leg ? ['UpperLeg', 'LowerLeg', 'Foot'] : ['UpperArm', 'LowerArm', 'Hand']).map(
@@ -41,8 +66,9 @@ function chain(B, side, leg = false) {
   )
   const u = pos(base, a).distanceTo(pos(mid, b)),
     w = pos(mid, a).distanceTo(pos(tip, b))
-  const rest = tip.getWorldQuaternion(q())
-  return function (target, x, y, z) {
+  const upperTwist = twistControl(base, mid.position.clone().normalize())
+  const lowerTwist = twistControl(mid, tip.position.clone().normalize())
+  return function (target, x, y, z, dt, reset) {
     pos(base, a)
     axis.subVectors(target, a)
     const l = clamp(axis.length(), Math.abs(u - w) + 0.002, u + w - 0.0003)
@@ -55,24 +81,17 @@ function chain(B, side, leg = false) {
       .addScaledVector(pole, Math.sqrt(Math.max(0, u * u - d * d)))
     const end = pole.copy(axis).multiplyScalar(l).add(a)
     aim(base, mid, el)
+    if (!leg) upperTwist(dt, reset, 10)
     aim(mid, tip, end)
-    if (leg) {
-      tip.quaternion.copy(tip.parent.getWorldQuaternion(q1).invert()).multiply(rest)
-      tip.updateMatrixWorld(true)
-    }
+    if (!leg) lowerTwist(dt, reset, 13)
     return pos(tip, b)
   }
 }
-const up = new V(0, 1, 0),
-  right = new V(1, 0, 0)
-const target = v(),
-  dir = v(),
-  goal = v(),
+const goal = v(),
   grip = v(),
   contact = v(),
-  hand = q(),
   basis = new T.Matrix4()
-function actor(root, id) {
+export function actor(root, id) {
   const B = {},
     bones = [],
     morph = [],
@@ -106,6 +125,7 @@ function actor(root, id) {
     if (m.map) m.map.colorSpace = T.SRGBColorSpace
   })
   root.updateMatrixWorld(true)
+  const arc = makeArc(group, id)
   const physics = createCharacterPhysics(T, root, { bust: false })
   const arms = [chain(B, 'R'), chain(B, 'L')],
     legs = [chain(B, 'R', true), chain(B, 'L', true)]
@@ -118,132 +138,329 @@ function actor(root, id) {
   const handFrame = q()
     .setFromRotationMatrix(new T.Matrix4().makeBasis(local, palmAxis, v().crossVectors(local, palmAxis)))
     .invert()
+  const legsReach =
+    pos(B.R_UpperLeg, a).distanceTo(pos(B.R_LowerLeg, b)) + pos(B.R_LowerLeg, a).distanceTo(pos(B.R_Foot, b))
+  const armReach =
+    pos(B.R_UpperArm, a).distanceTo(pos(B.R_LowerArm, b)) + pos(B.R_LowerArm, a).distanceTo(pos(B.R_Hand, b))
+  const hipHeight = pos(B.R_UpperLeg, a).y
+  const footwork = new Footwork(),
+    stroke = new Float64Array(9),
+    impact = new Float64Array(9)
+  const palmTwist = twistControl(B.R_Hand, local)
+  const dir = v(),
+    shoulder = v(),
+    line = v(),
+    tilt = v(),
+    wrist = v(),
+    knuckle = v(),
+    racketX = v(),
+    racketZ = v()
+  const elbow = v(),
+    sweep = v(),
+    focus = v(),
+    error = v(),
+    wind = v()
+  const axisX = v().set(1, 0, 0),
+    axisY = v().set(0, 1, 0),
+    axisZ = v().set(0, 0, 1)
+  const rotation = q(),
+    global = q(),
+    aimHand = q(),
+    footYaw = q(),
+    ankleRest = legs.map((_, i) => B[i ? 'L_Foot' : 'R_Foot'].getWorldQuaternion(q()))
+  function rotate(joint, yaw, pitch, roll = 0) {
+    rotation
+      .setFromAxisAngle(axisY, yaw)
+      .multiply(global.setFromAxisAngle(axisX, pitch))
+      .multiply(global.setFromAxisAngle(axisZ, roll))
+    // Defer the descendant traversal until the whole torso has its pose.
+    const parent = joint.parent.getWorldQuaternion(q1)
+    joint.quaternion.premultiply(q2.copy(parent).invert().multiply(rotation).multiply(parent))
+    joint.updateWorldMatrix(false, false)
+  }
+  function orient(joint, quat) {
+    joint.quaternion.copy(joint.parent.getWorldQuaternion(q1).invert()).multiply(quat)
+    joint.updateMatrixWorld(true)
+  }
+  // Select a grip on the shaft-length sphere around the shuttle. Constrain
+  // it to the reachable shoulder sphere; retain elbow bend for compact shots.
+  function contactKey(hit, over, low, back, serve) {
+    line.subVectors(hit, shoulder)
+    const r = Math.max(0.01, line.length())
+    line.divideScalar(r)
+    const desired = clamp((over ? 0.525 : low ? 0.57 : 0.47) * r + 0.035, 0.29, armReach + 0.032)
+    const length = 0.456
+    const cos = clamp((r * r + length * length - desired * desired) / (2 * r * length), 0.22, 0.99998)
+    tilt.set(
+      over ? 0.23 : back ? 0.33 : -0.22,
+      over ? 0.04 : low || serve ? -0.39 : 0.68,
+      over ? 0.78 : -0.16
+    )
+    tilt.addScaledVector(line, -tilt.dot(line))
+    if (tilt.lengthSq() < 0.001) tilt.crossVectors(line, axisX)
+    tilt
+      .normalize()
+      .multiplyScalar(Math.sqrt(1 - cos * cos))
+      .addScaledVector(line, cos)
+    goal.copy(hit).addScaledVector(tilt, -length)
+    goal.toArray(impact, 0)
+    tilt.toArray(impact, 3)
+    impact[6] = low ? 0.56 : back ? 0.45 : over ? 0.32 : 0.4
+    impact[7] = low ? 1.2 : over ? 1.18 : 1.08
+    impact[8] = low || back ? -0.14 : over ? 0.18 : 0.13
+  }
+  let lastState = null,
+    clock = -1
   function draw(state, g, slot, time, dt, mouth, menu = false) {
     group.visible = true
-    // Solve against an unrotated, unscaled player frame, including the near partner.
-    group.position.set(0, 0, 0)
+    const reset = lastState !== state
+    if (!menu && !reset && clock === g.clock) dt = 0
+    lastState = state
+    clock = g?.clock
+    group.position.setScalar(0)
     group.rotation.set(0, 0, 0)
-    group.updateMatrixWorld(true)
+    group.updateWorldMatrix(false,false)
     physics.restore()
     for (const o of bones) o.quaternion.copy(o.rest)
     const sign = slot === 2 ? -1 : 1
-    const p = g?.plan?.i === slot ? g.plan : null
-    const remaining = p ? (p.p.t - g.t) / g.rate : 0
+    const pending = g?.plan?.i === slot ? g.plan : null
+    const recovering =
+      state.hit && g.clock - state.hit.at < 0.56 && pending && (pending.p.t - g.t) / g.rate > 0.42
+    const p = recovering ? null : pending
     const serve = g?.auto && g.phase === 'ready' && g.serving === slot
     const hit = serve ? g.ball : p ? p.p : state.hit?.p
-    const age = serve ? g.t - 1.32 : p ? -remaining : state.hit ? g.clock - state.hit.at : 5
-    const prep = clamp(1 - Math.abs(age + 0.16) / 0.19),
-      after = clamp(1 - Math.abs(age - 0.15) / 0.26)
-    const strike = hit ? clamp(1 - Math.abs(age) / 0.165) : 0
-    const overhead = hit?.y > 1.67
-    const load = clamp(Math.hypot(state.vx, state.vz) / 2.9)
-    const step = state.stride || 0
+    const raw = serve ? g.t - 1.32 : p ? -(p.p.t - g.t) / g.rate : state.hit ? g.clock - state.hit.at : 5
+    const name = serve ? 'serve' : p?.motion || state.hit?.motion || 'drive'
+    const over = name === 'overhead',
+      low = name === 'low' || name === 'backLow',
+      back = name === 'backhand' || name === 'backLow',
+      service = name === 'serve'
+    const side = back ? 1 : -1
+    const t = raw * (service ? 1 : id === 1 ? 1.08 : id === 2 ? 0.95 : 1)
+    const load = windowed(-0.5, -0.23, -0.17, -0.014, t)
+    const release = windowed(-0.14, 0.044, 0.15, 0.48, t)
+    const turnIn = windowed(-0.49, -0.19, -0.12, 0.028, t)
+    const active = windowed(-0.45, -0.09, 0.065, 0.4, t)
+    const through = windowed(-0.065, 0.11, 0.21, 0.49, t)
+    const reach = windowed(-0.36, -0.052, 0.087, 0.42, t)
+    const lunge = low ? reach : 0,
+      attack = over ? active : 0
+    const power = id === 1 ? 1.13 : id === 2 ? 0.89 : 1
+    const stride = state.stride || 0,
+      run = clamp(Math.hypot(state.vx, state.vz) / 3.45)
     const scored = g?.phase === 'point' && g.mode !== 2
-    const reaction = scored ? Math.sin(Math.PI * clamp((g.t - 0.16) / 1.16)) : 0
-    const won = reaction && (slot === 2) === (g.winner === 0) ? reaction : 0
-    const down = reaction - won
-    const jump = (overhead ? Math.max(0, hit.y - 1.92) * strike : 0) + (id === 1 ? 0.075 : 0) * won * won
-    const breath = Math.sin(time * 3.9 + id)
-    root.position.set(
-      0,
-      (menu ? -0.024 : [-0.065, -0.078, -0.115][id]) -
-        0.035 * prep +
-        0.007 * breath +
-        0.025 * load * Math.sin(step * 2) +
-        jump,
-      0
+    const react = scored ? Math.sin(Math.PI * clamp((g.t - 0.16) / 1.16)) : 0
+    const win = react && (slot === 2) === (g.winner === 0) ? react : 0,
+      loss = react - win
+    const rest = menu ? time : g.clock
+    const breath = Math.sin(rest * 3.9 + id)
+    const shift = Math.sin(rest * 1.85 + id * 0.85)
+    const warm = menu ? windowed(1.05, 1.62, 1.79, 2.39, (time + 0.52 * id) % 4.9) : 0
+    if (hit) contact.set((hit.x - state.x) * sign, hit.y, (hit.z - state.z) * sign)
+    else contact.set(-0.5, 1.3, 0.65)
+    // Take-off, scissor kick, flexed landing and a separate recovery beat.
+    const jumpHeight = over ? clamp((contact.y - 1.88) * 0.6, 0, id === 1 ? 0.185 : 0.133) : 0
+    const airborne = clamp(1 - ((t - 0.007) / 0.176) ** 2)
+    const air = jumpHeight * airborne
+    const land = jumpHeight * windowed(0.126, 0.23, 0.25, 0.44, t)
+    const split = !service && !menu ? 0.026 * windowed(-0.49, -0.38, -0.37, -0.27, t) : 0
+    const windup = turnIn * (over ? 1.06 : low ? 0.43 : service ? 0.44 : 0.84) * power
+    const finish = release * (low ? 0.31 : service ? 0.36 : over ? 0.89 : 0.76) * power
+    const trunk = menu
+      ? -0.095 + 0.08 * shift + 0.21 * warm
+      : side * (windup - finish) + 0.048 * shift * (1 - active)
+    const pelvis = side * (0.33 * load - 0.46 * through) - side * 0.35 * lunge + 0.12 * run * Math.sin(stride)
+    const lean = menu
+      ? 0.015
+      : 0.19 + 0.14 * run + 0.34 * lunge - 0.25 * attack + 0.23 * through + 0.13 * loss - 0.1 * win
+    const roll = menu ? 0 : -side * (0.19 * lunge + 0.112 * active) + 0.13 * attack - 0.12 * through
+    const scissor = over ? windowed(-0.17, -0.06, 0.2, 0.47, t) : 0
+    const swingSide = over ? 0.19 * load - 0.43 * scissor : low ? side * 0.36 * lunge : side * 0.12 * active
+    const stance = menu ? 0.139 : [0.219, 0.212, 0.244][id]
+    const feet = footwork.solve(
+      state,
+      sign,
+      dt,
+      stance,
+      0.064 + swingSide,
+      lunge * 0.115 + split * 2,
+      air,
+      split,
+      !(lunge > 0.9 || air > 0.005)
     )
-    B.C_Spine.rotateX(
-      menu ? 0.015 : 0.14 + 0.09 * prep - 0.16 * strike * Number(overhead) + down * 0.11 - won * 0.09
-    )
-    B.C_Chest.rotateY(0.38 * prep - 0.32 * after - 0.07)
-    B.C_Head.rotateY(0.13 * after - 0.18 * prep + 0.06 * breath)
-    B.C_Head.rotateX(
-      menu ? 0 : -0.12 + down * 0.21 - won * 0.075 - clamp(((g?.ball.y ?? 1) - 1.5) * 0.075, -0.12, 0.22)
-    )
+    const localX = menu
+      ? 0.028 * shift
+      : side * (0.141 * lunge + 0.044 * active) + 0.028 * run * Math.sin(stride)
+    const localZ = menu ? 0 : 0.114 * lunge + 0.05 * release - 0.044 * load
+    const jump = air + split + (id === 1 ? 0.067 : 0) * win * win
+    let rootHeight = menu
+      ? -0.024
+      : -[0.084, 0.079, 0.111][id] - 0.155 * lunge - 0.078 * load - 0.74 * land + 0.052 * attack
+    rootHeight += 0.006 * breath + 0.018 * run * Math.sin(2 * stride)
+    // Keep both soles planted at full extension. Lower the pelvis for wide steps.
+    for (let i = 0; i < 2; i++) {
+      const s = i ? 1 : -1,
+        f = feet[i]
+      const span = (f.localX - localX - s * 0.093) ** 2 + (f.localZ - localZ + 0.016) ** 2
+      const bound =
+        ankle + f.lift + Math.sqrt(Math.max(0.14, legsReach * legsReach - span)) - 0.012 - hipHeight
+      rootHeight = Math.min(rootHeight, bound)
+    }
+    root.position.set(localX, rootHeight + jump, localZ)
+    root.updateWorldMatrix(false,false)
+    rotate(B.C_Hips, pelvis, 0.14 * lean, 0.11 * roll)
+    const twist = trunk - pelvis
+    rotate(B.C_Spine, twist * 0.34, lean * 0.37, 0.34 * roll)
+    rotate(B.C_Chest, twist * 0.39, lean * 0.34, 0.28 * roll)
+    rotate(B.C_UpperChest, twist * 0.27, lean * 0.15, 0.27 * roll)
+    // Eyes stay on the shuttle through shoulder rotation and racquet recovery.
+    const preview = raw < 0.1 && raw > -0.45
+    if (!menu) {
+      const b = g.ball
+      const lookX = preview ? contact.x : (b.x - state.x) * sign
+      const lookZ = preview ? contact.z : (b.z - state.z) * sign
+      const gaze = clamp(Math.atan2(lookX, Math.max(0.62, lookZ)), -0.65, 0.65)
+      const pitch = -clamp(
+        Math.atan2((preview ? contact.y : b.y) - 1.46 - rootHeight, Math.max(0.95, lookZ)),
+        -0.39,
+        0.51
+      )
+      if (reset) focus.set(gaze, pitch, 0)
+      else focus.lerp(goal.set(gaze, pitch, 0), 1 - Math.exp(-dt * 16))
+    } else focus.set(0.14 + 0.04 * breath, 0.02, 0)
+    const yaw = clamp(focus.x - trunk, -1.04, 1.04)
+    rotate(B.C_Neck, yaw * 0.42, (focus.y - lean) * 0.48, -roll * 0.36)
+    rotate(B.C_Head, yaw * 0.58, (focus.y - lean) * 0.52, -roll * 0.56)
+    // Elevate the clavicle before the elbow on the overhead wind-up.
+    rotate(B.R_Shoulder, 0.28 * release - 0.17 * turnIn, 0, -0.34 * attack - 0.12 * load)
+    rotate(B.L_Shoulder, -0.15 * load, 0, over ? 0.28 * load : 0)
     root.updateMatrixWorld(true)
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1,
-        walk = load * s * Math.sin(step)
+        f = feet[i]
+      const lead = s === side
+      const foot = B[i ? 'L_Foot' : 'R_Foot']
+      const kick =
+        air * (i ? 0.08 : 0.58) + (i ? 0 : jumpHeight * 0.6 * windowed(0.065, 0.152, 0.182, 0.29, t))
+      const pitch = f.toe + kick * 2.5 + (lead ? 0 : 0.12 * lunge)
       legs[i](
-        goal.set(
-          s * (menu ? 0.135 : 0.205) + 0.048 * walk,
-          ankle + 0.115 * Math.max(0, walk) + jump,
-          0.064 * s - 0.18 * load * s * Math.cos(step)
-        ),
-        0.18 * s,
+        goal.set(f.localX, ankle + jump + f.lift + kick + pitch * 0.073, f.localZ),
+        s * (0.27 + 0.32 * lunge) + pelvis * 0.43,
         0,
         1
       )
+      footYaw
+        .setFromAxisAngle(axisY, s * (0.15 + 0.26 * lunge) + pelvis * 0.46)
+        .multiply(global.setFromAxisAngle(axisX, pitch))
+        .multiply(ankleRest[i])
+      orient(foot, footYaw)
     }
-    arms[1](
-      goal.set(
-        (menu ? 0.255 : 0.34) + 0.135 * prep,
-        menu
-          ? 1.05
-          : [1.08, 1.25, 1.17][id] +
-              won * (id === 1 ? 0.64 : 0.39) -
-              down * 0.26 +
-              0.24 * prep +
-              0.04 * breath,
-        0.32 + 0.12 * prep
-      ),
-      1,
-      -1,
-      -1
-    )
-    target.set(
-      -0.43 - 0.27 * prep + 0.72 * after,
-      [1.47, 1.63, 1.29][id] + 0.024 * breath + prep * (overhead ? 0.56 : -0.21) - 0.39 * after,
-      0.64 - 0.54 * prep + 0.18 * after
-    )
-    target.y += 0.25 * won - 0.28 * down
-    if (menu) target.set(-0.51, 1.61 + 0.032 * breath, 0.46)
-    if (hit && strike)
-      target.lerp(
-        contact.set((hit.x - state.x) * sign, hit.y, (hit.z - state.z) * sign),
-        Math.sin((strike * Math.PI) / 2)
+    pos(B.R_UpperArm, shoulder)
+    contactKey(contact, over, low, back, service)
+    sampleStroke(stroke, name, t, impact)
+    const free = 1 - windowed(service ? -1.28 : -0.43, -0.22, 0.21, 0.49, t)
+    goal.fromArray(stroke, 6)
+    goal.x += free * 0.06 * run * Math.cos(stride)
+    goal.y +=
+      win * (id === 1 ? 0.68 : 0.39) - 0.26 * loss + free * (0.026 * breath + 0.15 * run * Math.sin(stride))
+    if (serve) {
+      const hold = 1 - ease(1.14, 1.3, g.t)
+      goal.lerp(line.set(contact.x + 0.05, contact.y + 0.026, contact.z - 0.039), hold)
+    }
+    if (menu) goal.set(0.24 + 0.026 * shift, 1.04 + 0.025 * breath + 0.08 * warm, 0.265)
+    if (low && back) {
+      const opening = windowed(-0.39, -0.19, 0.21, 0.46, t)
+      goal.x += opening * 0.22
+      goal.y += opening * 0.13
+    }
+    arms[1](goal, 0.57, -0.61, -1.15, dt, reset)
+    grip.fromArray(stroke)
+    grip.y +=
+      free * ([-0.025, 0.088, -0.062][id] + 0.013 * breath - 0.09 * run * Math.sin(stride)) +
+      0.23 * win -
+      0.29 * loss
+    grip.x += free * 0.06 * run * Math.cos(stride)
+    dir.fromArray(stroke, 3).normalize()
+    if (menu) {
+      grip.set(
+        -0.356 + 0.021 * shift + 0.069 * warm,
+        1.132 + 0.02 * breath + 0.095 * warm,
+        0.306 + 0.054 * warm
       )
-    pos(B.R_UpperArm, here)
-    dir.subVectors(target, here).normalize()
-    dir.lerp(goal.set(-0.25 + 0.34 * after, 0.95, 0.18), menu ? 0.65 : 0.45 * (1 - strike)).normalize()
-    goal.copy(target).addScaledVector(dir, -0.485)
-    const actual = arms[0](goal, -1, -0.57, -0.75)
-    hand.setFromUnitVectors(right, axis.subVectors(actual, pos(B.R_LowerArm, a)).normalize())
-    const axisY = axis
-      .copy(dir)
-      .addScaledVector(to.copy(right).applyQuaternion(hand), -dir.dot(to))
-      .normalize()
-    const endQ = q0
-      .setFromRotationMatrix(basis.makeBasis(to, axisY, pole.crossVectors(to, axisY)))
+      dir.set(-0.44 + 0.079 * shift + 0.43 * warm, 0.874, 0.2 + 0.29 * warm).normalize()
+    }
+    // Use the palm centre, not the wrist, as the handle pivot. Solve the
+    // elbow with an anatomical pole, then carry the palm offset into the grip.
+    line.subVectors(grip, shoulder).normalize()
+    wrist.copy(grip).addScaledVector(line, -0.047)
+    const highElbow = over ? windowed(-0.43, -0.2, 0.015, 0.15, t) : 0
+    elbow.set(
+      -1,
+      -0.92 + highElbow * 1.09 + 0.55 * (back ? active : 0),
+      -0.58 - 0.59 * highElbow + 0.42 * (back ? active : 0)
+    )
+    const actual = arms[0](wrist, elbow.x, elbow.y, elbow.z, dt, reset)
+    wrist.copy(actual)
+    // Orient the string bed toward the shot, rotating the forearm into it.
+    // Parallel transport of the transverse axis avoids wrist flips at full reach.
+    const faceAngle = side * (turnIn * 0.58 - through * 0.49)
+    racketZ.set(Math.sin(faceAngle), low ? 0.25 * reach : over ? -0.32 * release : 0, Math.cos(faceAngle))
+    racketX.crossVectors(dir, racketZ)
+    if (racketX.lengthSq() < 0.034) racketX.copy(sweep).addScaledVector(dir, -dir.dot(sweep))
+    if (racketX.lengthSq() < 0.002) racketX.crossVectors(dir, axisY)
+    racketX.normalize()
+    if (!reset && racketX.dot(sweep) < 0) racketX.negate()
+    sweep.copy(racketX)
+    racketZ.crossVectors(racketX, dir).normalize()
+    bat.quaternion.setFromRotationMatrix(basis.makeBasis(racketX, dir, racketZ))
+    const arm = axis.subVectors(wrist, pos(B.R_LowerArm, a)).normalize()
+    knuckle.copy(line).lerp(arm, 0.28).normalize()
+    to.copy(dir).addScaledVector(knuckle, -knuckle.dot(dir))
+    if (to.lengthSq() < 0.035) to.copy(racketX).addScaledVector(knuckle, -knuckle.dot(racketX))
+    to.normalize()
+    aimHand
+      .setFromRotationMatrix(basis.makeBasis(knuckle, to, pole.crossVectors(knuckle, to)))
       .multiply(handFrame)
-    B.R_Hand.quaternion.copy(B.R_Hand.parent.getWorldQuaternion(q1).invert()).multiply(endQ)
+    orient(B.R_Hand, aimHand)
+    palmTwist(dt, reset, 15)
     for (const f of ['Index', 'Middle', 'Ring', 'Little'])
       for (let j = 1; j <= 3; j++) {
-        B['R_' + f + j]?.rotateZ(-0.92)
-        B['L_' + f + j]?.rotateZ(0.34)
+        B['R_' + f + j]?.rotateZ(-(f === 'Index' ? 0.77 : 1.02))
+        B['L_' + f + j]?.rotateZ(0.28 + 0.42 * win)
       }
+    B.R_Thumb2?.rotateY(-0.52)
     B.R_Hand.updateMatrixWorld(true)
-    grip.copy(actual).lerp(pos(B.R_Middle1, a), 0.8)
-    bat.position.copy(grip)
-    if (strike > 0.02) dir.lerp(goal.subVectors(target, grip).normalize(), strike).normalize()
-    bat.quaternion.setFromUnitVectors(up, dir)
-    const blink = Math.max(0, 1 - Math.abs(((time + id * 0.66) % 3.6) - 0.12) / 0.08)
+    bat.position.copy(wrist).addScaledVector(knuckle, 0.047)
+    error.copy(contact).sub(bat.position).addScaledVector(dir, -0.456)
+    const blink = Math.max(0, 1 - Math.abs(((rest + id * 0.66) % 3.6) - 0.12) / 0.08) * (1 - active)
     for (const m of morph) {
       const D = m.morphTargetDictionary,
         I = m.morphTargetInfluences
       if (D.blink != null) I[D.blink] = blink
-      if (D.aa != null) I[D.aa] = mouth * 0.82
+      if (D.aa != null) I[D.aa] = Math.max(mouth * 0.82, 0.15 * release)
       if (D.oh != null) I[D.oh] = mouth * 0.21
-      if (D.joy != null) I[D.joy] = menu ? 0.04 : won * 0.62
+      if (D.joy != null) I[D.joy] = menu ? 0.04 : win * 0.62
+      if (D.sorrow != null) I[D.sorrow] = 0.49 * loss
+      if (D.angry != null) I[D.angry] = 0.28 * active
     }
-    physics.update(Math.min(0.04, dt))
+    arc(state, sign, bat.position, dir, clock, reset || menu, raw)
     group.position.set(state.x, 0, state.z)
     group.rotation.y = slot === 2 ? Math.PI : menu ? -0.26 : 0
+    wind.set(-state.vx * 0.17, 0, -state.vz * 0.17)
+    physics.update(Math.min(0.04, dt), wind)
     return bat
   }
-  return { root, group, draw, bat }
+  return {
+    root,
+    group,
+    draw,
+    bat,
+    onStrings: () =>
+      Math.abs(error.dot(racketZ)) < 0.046 &&
+      Math.hypot(error.dot(racketX) / 0.113, error.dot(dir) / 0.143) <= 1,
+  }
 }
+
 export function loadCast(renderer) {
   const ktx = new KTX2Loader().setTranscoderPath('/basis/').setWorkerLimit(2).detectSupport(renderer)
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx)

@@ -95,6 +95,7 @@ const marker = new T.Mesh(
   new T.MeshBasicMaterial({
     color: 0x68ffcf,
     side: T.DoubleSide,
+    forceSinglePass: true,
     transparent: true,
     opacity: 0.79,
     depthWrite: false,
@@ -598,7 +599,11 @@ function render(dt) {
     if (active) {
       shadow.update(g.actors, b)
       g.actors.forEach((a, i) => {
-        actors[a.id].draw(a, g, i, elapsed, dt, sound.mouth(a.id))
+        const athlete = actors[a.id]
+        if (athlete.resolved === a) {
+          athlete.resolved = null
+          athlete.group.visible = true
+        } else athlete.draw(a, g, i, elapsed, dt, sound.mouth(a.id))
       })
       if (!ui.page) hud()
     }
@@ -641,6 +646,13 @@ async function boot() {
     loadCast(renderer),
   ])
   actors.push(...players)
+  // Resolve the same pose used for this rendered frame before awarding an AI return.
+  game.contactCheck = (a, i, dt) => {
+    const athlete = actors[a.id]
+    athlete.draw(a, game, i, elapsed, dt, sound.mouth(a.id))
+    athlete.resolved = a
+    return athlete.onStrings()
+  }
   supported = !!(await support)
   shadow = venue(arena, tex, true, true)
   window.__applyCyberVenue(s.theme)
@@ -670,11 +682,15 @@ async function boot() {
   canvas.style.visibility = 'hidden'
   camera.position.set(0, 1.64, base)
 
-  for (const a of actors) a.group.visible = true
+  for (const a of actors) {
+    a.group.visible = true
+    a.group.getObjectByName('Swing').visible = true
+  }
   bat.position.set(0.24, 1.1, base - 0.62)
   renderer.render(scene, camera)
   await new Promise((resolve) => requestAnimationFrame(resolve))
   renderer.render(scene, camera)
+  for (const a of actors) a.group.getObjectByName('Swing').visible = false
   render(0.01)
   canvas.style.visibility = ''
   await new Promise((resolve) => requestAnimationFrame(resolve))
