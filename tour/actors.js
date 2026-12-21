@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { makeHold } from './hold.js'
 import { loadLevels } from './court-lod.js'
 import { makeRacket } from '../src/arms/racket.js'
 import { createCharacterPhysics } from './character-physics.mjs'
@@ -184,23 +185,20 @@ export function actor(root, id) {
   const arms = [chain(B, 'R'), chain(B, 'L')],
     legs = [chain(B, 'R', true), chain(B, 'L', true)]
   const ankle = pos(B.R_Foot, a).y + [0.046, 0.012, 0.004][id]
-  const palm = B.R_Hand.getWorldQuaternion(q())
-  const along = pos(B.R_Middle1, a).sub(pos(B.R_Hand, b)).normalize()
-  const local = along.clone().applyQuaternion(palm.clone().invert())
-  const side = pos(B.R_Index1, a).sub(pos(B.R_Little1, b)).normalize().applyQuaternion(palm.clone().invert())
-  const palmAxis = side.clone().addScaledVector(local, -side.dot(local)).normalize()
-  const handFrame = q()
-    .setFromRotationMatrix(new T.Matrix4().makeBasis(local, palmAxis, v().crossVectors(local, palmAxis)))
-    .invert()
+  const hold = makeHold(B, id)
   const legsReach =
     pos(B.R_UpperLeg, a).distanceTo(pos(B.R_LowerLeg, b)) + pos(B.R_LowerLeg, a).distanceTo(pos(B.R_Foot, b))
-  const armReach =
-    pos(B.R_UpperArm, a).distanceTo(pos(B.R_LowerArm, b)) + pos(B.R_LowerArm, a).distanceTo(pos(B.R_Hand, b))
+  const upperLength = pos(B.R_UpperArm, a).distanceTo(pos(B.R_LowerArm, b))
+  const lowerLength = pos(B.R_LowerArm, a).distanceTo(pos(B.R_Hand, b))
+  const armReach = upperLength + lowerLength
   const hipHeight = pos(B.R_UpperLeg, a).y
   const footwork = new Footwork(),
     stroke = new Float64Array(9),
     impact = new Float64Array(9)
-  const palmTwist = twistControl(B.R_Hand, local)
+  const lastHand = q(),
+    carryHand = q(),
+    oldDir = v(),
+    offset = v()
   const dir = v(),
     shoulder = v(),
     line = v(),
@@ -210,7 +208,6 @@ export function actor(root, id) {
     racketX = v(),
     racketZ = v()
   const elbow = v(),
-    sweep = v(),
     focus = v(),
     error = v(),
     wind = v()
@@ -242,12 +239,16 @@ export function actor(root, id) {
     line.subVectors(hit, shoulder)
     const r = Math.max(0.01, line.length())
     line.divideScalar(r)
-    const desired = clamp((over ? 0.525 : low ? 0.57 : 0.47) * r + 0.035, 0.29, armReach + 0.032)
+    const desired = clamp(
+      (over ? 0.56 : low ? 0.57 : 0.47) * r + 0.035,
+      0.29,
+      armReach + (over ? 0.015 : 0.005)
+    )
     const length = 0.456
     const cos = clamp((r * r + length * length - desired * desired) / (2 * r * length), 0.22, 0.99998)
     tilt.set(
-      over ? 0.23 : back ? 0.33 : -0.22,
-      over ? 0.04 : low || serve ? -0.39 : 0.68,
+      serve ? 0.65 : over ? 0.23 : back ? 0.33 : -0.22,
+      serve ? -0.035 : over ? 0.04 : low ? -0.39 : 0.68,
       over ? 0.78 : -0.16
     )
     tilt.addScaledVector(line, -tilt.dot(line))
@@ -442,47 +443,66 @@ export function actor(root, id) {
       )
       dir.set(-0.44 + 0.079 * shift + 0.43 * warm, 0.874, 0.2 + 0.29 * warm).normalize()
     }
-    // Use the palm centre, not the wrist, as the handle pivot. Solve the
-    // elbow with an anatomical pole, then carry the palm offset into the grip.
-    line.subVectors(grip, shoulder).normalize()
-    wrist.copy(grip).addScaledVector(line, -0.047)
+    // Bring the racquet around the outside of the elbow as the head
+    // accelerates overhead. The lateral arc ends at the exact impact key.
+    if (over) {
+      dir.x += 0.62 * windowed(-0.1, -0.042, -0.033, 0, t)
+      dir.normalize()
+    }
+    // Choose the roll about the shaft before placing the wrist. Transport
+    // the previous roll through straight-arm shots to avoid pole flips.
     const highElbow = over ? windowed(-0.43, -0.2, 0.015, 0.15, t) : 0
     elbow.set(
       -1,
       -0.92 + highElbow * 1.09 + 0.55 * (back ? active : 0),
       -0.58 - 0.59 * highElbow + 0.42 * (back ? active : 0)
     )
+    line.subVectors(grip, shoulder)
+    const span = Math.max(0.01, line.length())
+    line.divideScalar(span)
+    // Estimate the forearm plane before solving the exact wrist position.
+    const length = Math.max(0.06, span - 0.04)
+    const along = (upperLength ** 2 - lowerLength ** 2 + length ** 2) / (2 * length)
+    const bend = Math.sqrt(Math.max(0, upperLength ** 2 - along ** 2))
+    pole.copy(elbow).addScaledVector(line, -elbow.dot(line)).normalize()
+    knuckle
+      .copy(line)
+      .multiplyScalar(span - along)
+      .addScaledVector(pole, -bend)
+      .normalize()
+    if (over) knuckle.lerp(axisY, windowed(-0.103, -0.057, 0.034, 0.098, t))
+    knuckle.addScaledVector(dir, -knuckle.dot(dir))
+    const edge = knuckle.length()
+    if (edge < 1e-5) knuckle.crossVectors(dir, Math.abs(dir.y) < 0.95 ? axisY : axisX)
+    knuckle.normalize().applyAxisAngle(dir, menu ? 0.35 : -0.24)
+    aimHand
+      .setFromRotationMatrix(basis.makeBasis(knuckle, dir, to.crossVectors(knuckle, dir)))
+      .multiply(hold.inverse)
+    if (!reset) {
+      carryHand.setFromUnitVectors(oldDir, dir).multiply(lastHand)
+      aimHand.copy(carryHand.rotateTowards(aimHand, 21 * dt * ease(0.02, 0.25, edge)))
+    }
+    oldDir.copy(dir)
+    lastHand.copy(aimHand)
+    offset.copy(hold.pivot).applyQuaternion(aimHand)
+    wrist.copy(grip).sub(offset)
     const actual = arms[0](wrist, elbow.x, elbow.y, elbow.z, dt, reset)
     wrist.copy(actual)
-    // Orient the string bed toward the shot, rotating the forearm into it.
-    // Parallel transport of the transverse axis avoids wrist flips at full reach.
-    const faceAngle = side * (turnIn * 0.58 - through * 0.49)
-    racketZ.set(Math.sin(faceAngle), low ? 0.25 * reach : over ? -0.32 * release : 0, Math.cos(faceAngle))
-    racketX.crossVectors(dir, racketZ)
-    if (racketX.lengthSq() < 0.034) racketX.copy(sweep).addScaledVector(dir, -dir.dot(sweep))
-    if (racketX.lengthSq() < 0.002) racketX.crossVectors(dir, axisY)
-    racketX.normalize()
-    if (!reset && racketX.dot(sweep) < 0) racketX.negate()
-    sweep.copy(racketX)
+    // Turn the string bed with the hand, including rapid pronation. Move
+    // between bevels during preparation and recovery, never at impact.
+    const changeGrip = windowed(-0.44, -0.18, 0.18, 0.47, t)
+    const bevel = over ? -119 : low && back ? -58 : back ? 8 : low ? -84 : -76
+    const rollGrip = menu ? -74 : -76 + (bevel + 76) * changeGrip
+    racketX
+      .copy(hold.across)
+      .applyQuaternion(aimHand)
+      .applyAxisAngle(dir, (rollGrip * Math.PI) / 180)
     racketZ.crossVectors(racketX, dir).normalize()
     bat.quaternion.setFromRotationMatrix(basis.makeBasis(racketX, dir, racketZ))
-    const arm = axis.subVectors(wrist, pos(B.R_LowerArm, a)).normalize()
-    knuckle.copy(line).lerp(arm, 0.28).normalize()
-    to.copy(dir).addScaledVector(knuckle, -knuckle.dot(dir))
-    if (to.lengthSq() < 0.035) to.copy(racketX).addScaledVector(knuckle, -knuckle.dot(racketX))
-    to.normalize()
-    aimHand
-      .setFromRotationMatrix(basis.makeBasis(knuckle, to, pole.crossVectors(knuckle, to)))
-      .multiply(handFrame)
     orient(B.R_Hand, aimHand)
-    palmTwist(dt, reset, 15)
     for (const f of ['Index', 'Middle', 'Ring', 'Little'])
-      for (let j = 1; j <= 3; j++) {
-        B['R_' + f + j]?.rotateZ(-(f === 'Index' ? 0.77 : 1.02))
-        B['L_' + f + j]?.rotateZ(0.28 + 0.42 * win)
-      }
-    B.R_Thumb2?.rotateY(-0.52)
-    bat.position.copy(wrist).addScaledVector(knuckle, 0.047)
+      for (let j = 1; j <= 3; j++) B['L_' + f + j]?.rotateZ(0.28 + 0.42 * win)
+    bat.position.copy(wrist).add(offset)
     error.copy(contact).sub(bat.position).addScaledVector(dir, -0.456)
     const blink = Math.max(0, 1 - Math.abs(((rest + id * 0.66) % 3.6) - 0.12) / 0.08) * (1 - active)
     for (const m of morph) {

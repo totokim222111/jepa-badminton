@@ -51,7 +51,34 @@ for (const id of ['chatjip', 'gemhwang', 'claude']) {
   if (id !== 'chatjip') {
     await doc.transform(dedup(), weld())
     for (const m of root.listMeshes()) {
-      if (m.getName() === 'Face') continue
+      // This small primitive includes both articulated hands. A generic
+      // silhouette simplifier removes the loops around the finger joints.
+      if (m.getName() === 'Face' || m.getName() === 'Body__exposed') continue
+      // Gem's right loafer has unique UVs for nearly every triangle.
+      // Account for texture coordinates while simplifying its dense sole.
+      if (id === 'gemhwang' && m.getName() === 'loafer_r') {
+        for (const p of m.listPrimitives()) {
+          const uv = p.getAttribute('TEXCOORD_0').getArray()
+          const simplifier = {
+            ...MeshoptSimplifier,
+            simplify: (indices, xyz, stride, target, error) =>
+              MeshoptSimplifier.simplifyWithAttributes(
+                indices,
+                xyz,
+                stride,
+                uv,
+                2,
+                [0.025, 0.025],
+                null,
+                target,
+                error,
+                ['Permissive', 'PreserveFolds']
+              ),
+          }
+          simplifyPrimitive(p, { simplifier, ratio: 0.47, error: 0.02, lockBorder: false })
+        }
+        continue
+      }
       const ratio = /loafer/.test(m.getName()) ? 0.11 : id === 'claude' ? 0.15 : 0.24
       for (const p of m.listPrimitives())
         if (p.getIndices()?.getCount() > 900)

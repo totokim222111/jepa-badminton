@@ -31,18 +31,21 @@ function reduce(mesh, level) {
   const moves = mesh.geometry.morphAttributes.position || []
   const shoes = mesh.name === 'Body__exposed'
   const joints = mesh.geometry.attributes.skinIndex
-  const torso = mesh.skeleton.bones.map((b) => /^J_Bip_C_(UpperChest|Chest|Spine|Neck)$/.test(b.name))
+  const protectedJoint = mesh.skeleton.bones.map((b) =>
+    /^J_Bip_(C_(UpperChest|Chest|Spine|Neck)|[LR]_(Hand|(Thumb|Index|Middle|Ring|Little)[123]))$/.test(b.name)
+  )
   for (let i = 0; i < twin.length; i++) {
     const j = twin[i]
     if (shoes && position.getY(i) < -0.83) continue
     // Preserve overlapping layers such as the vest trim and suspenders.
-    if (torso[joints.getX(i)]) lock[j] = 1
+    if (protectedJoint[joints.getX(i)]) lock[j] = 1
     if (uv && (uv.getX(i) !== uv.getX(j) || uv.getY(i) !== uv.getY(j))) lock[j] ||= 2
     if (!face && moves.some((m) => m.getX(i) || m.getY(i) || m.getZ(i))) lock[j] = 1
   }
   for (let i = 0; i < twin.length; i++) lock[i] = lock[twin[i]]
+  // Keep the full face nearby. Across the net, reserve geometry for the grip.
   const ratio = face
-    ? [0, 1, 0.76, 0.58][level]
+    ? [0, 1, 0.68, 0.58][level]
     : mesh.name.startsWith('Skin_Body')
       ? 0.96
       : [0, 0.76, 0.49, 0.35][level]

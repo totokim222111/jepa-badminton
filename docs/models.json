@@ -11,18 +11,18 @@
   "gemhwang": {
     "source": "gemhwang-game-final.glb",
     "original": "f9cad87b1056187a9ee46da35fad3209bb1314a2a3e797b715ca84ac2a0167f9",
-    "bytes": 1278296,
-    "hash": "9765917c536ec7cb8509603b824d4e5f7ca077620ea09074e5e7e7b249c2d8c2",
-    "tris": 37674,
+    "bytes": 1157280,
+    "hash": "fc3169acee2e25235fa153778d8ac71543427f2367cf034772b32961fef2a5c9",
+    "tris": 36657,
     "draws": 7,
     "joints": 185
   },
   "claude": {
     "source": "claude-game-final.glb",
     "original": "77834e38e7d2603026c19c0fb2ee24699157d8428db23d1e9c23ba1c0a60a187",
-    "bytes": 1132504,
-    "hash": "57893f64e4518b38fb4b6dac7980ba71b365104a02ac629e689ba9811b1b20ca",
-    "tris": 39636,
+    "bytes": 1166516,
+    "hash": "d01ac275a882120a5114004b4e51dfa77df732eeb419c69ec060fd82ca267109",
+    "tris": 42420,
     "draws": 12,
     "joints": 255
   }

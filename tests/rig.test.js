@@ -46,6 +46,32 @@ test('a planted foot stays fixed as the pelvis takes a lateral step', () => {
   assert(anchors > 6 && swings > 6)
 })
 
+// Measure the actual skinned surface using the nominal 15.3 mm overgrip,
+// rather than assuming bone origins are on the skin. The three finger
+// segments must survive asset optimisation even when hidden in the fist.
+function checkFingerPads(root, bat) {
+  const nearest = new Map()
+  const point = new Vector3()
+  root.traverse((mesh) => {
+    if (!mesh.isSkinnedMesh) return
+    const joints = mesh.geometry.attributes.skinIndex
+    for (let i = 0; i < joints.count; i++) {
+      const name = mesh.skeleton.bones[joints.getX(i)].name
+      const match = /^J_Bip_R_(Hand|(?:Index|Middle|Ring|Little|Thumb)[123])$/.exec(name)
+      if (!match) continue
+      bat.worldToLocal(mesh.localToWorld(mesh.getVertexPosition(i, point)))
+      if (point.y < -81 || point.y > 66) continue
+      const distance = Math.hypot(point.x, point.z) - 15.3
+      nearest.set(match[1], Math.min(nearest.get(match[1]) ?? Infinity, distance))
+    }
+  })
+  assert.equal(nearest.size, 16, 'palm and all fifteen phalanges')
+  for (const [name, gap] of nearest) {
+    assert(gap > -1.6, name + ' clips through grip by ' + -gap + ' mm')
+    if (name !== 'Thumb1') assert(gap < 1.3, name + ' floats by ' + gap + ' mm')
+  }
+}
+
 for (const [id, name] of cast.entries()) {
   test(
     name + ' uses an unscaled skeleton with stable wrists, reachable shots and grounded soles',
@@ -63,6 +89,16 @@ for (const [id, name] of cast.entries()) {
       const base = { x: 0, z: 0, vx: 0, vz: 0 }
       rig.draw(base, g, 0, 0, step, 0)
       rig.group.updateMatrixWorld(true)
+      checkFingerPads(root, rig.bat)
+      const inPalm = (y) => bones[0].worldToLocal(rig.bat.localToWorld(new Vector3(0, y, 0)))
+      const heel = inPalm(-70),
+        collar = inPalm(65)
+      const face = () =>
+        bones[0]
+          .getWorldQuaternion(new Quaternion())
+          .invert()
+          .multiply(rig.bat.getWorldQuaternion(new Quaternion()))
+          .normalize()
       let sole = 2
       root.traverse((m) => {
         if (!m.isSkinnedMesh) return
@@ -74,6 +110,7 @@ for (const [id, name] of cast.entries()) {
       assert(Math.abs(sole) < 0.009, 'sole height ' + sole)
       for (const [motion, x, y, z] of strokes) {
         const state = { ...base, id }
+        let strikeGrip
         const ball = new Vector3(x, y, z)
         g.phase = 'flight'
         g.ball = ball
@@ -83,6 +120,12 @@ for (const [id, name] of cast.entries()) {
           state.hit = i < 0 ? null : { p: ball, motion, at: 1 }
           rig.draw(state, g, 0, g.clock, step, 0)
           rig.group.updateMatrixWorld(true)
+          assert(inPalm(-70).distanceTo(heel) < 1e-5, motion + ' heel slipped')
+          assert(inPalm(65).distanceTo(collar) < 1e-5, motion + ' collar slipped')
+          if (i === -6) strikeGrip = face()
+          if (Math.abs(i) <= 6)
+            assert(face().angleTo(strikeGrip) < 1e-4, motion + ' frame rotated inside hand')
+          if (i === 0) checkFingerPads(root, rig.bat)
           bones.forEach((b, j) => {
             b.getWorldQuaternion(turn)
             if (i !== -45) peak = Math.max(peak, turn.angleTo(prev[j]))
