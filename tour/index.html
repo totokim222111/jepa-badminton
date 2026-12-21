@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#06121f" />
+    <title>AeroStrike VR · 배드민턴</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="preload" href="/src/title.ttf" as="font" type="font/ttf" crossorigin />
+  </head>
+  <body>
+    <div id="poster"></div>
+    <canvas id="court"></canvas>
+    <main id="shell">
+      <header>
+        <div class="brand">
+          <svg viewBox="0 0 48 44" width="36" aria-hidden="true">
+            <path
+              fill="#ff4a39"
+              d="M13 0h13L10 31H4zM29 4h11L15 33h-4zM41 12h7L19 35l-3-1zM3 33l11 5C8 50-4 40 3 33"
+            />
+          </svg>
+          AEROSTRIKE <em>VR</em>
+        </div>
+        <nav><button data-key="guidePage"></button><button data-key="lang"></button></nav>
+      </header>
+      <section id="panel"></section>
+      <aside id="athlete"></aside>
+      <footer></footer>
+    </main>
+    <div id="hud" hidden>
+      <div id="score"></div>
+      <button data-key="pause" id="pause"></button>
+      <div id="hint"></div>
+      <div id="caption" aria-live="polite"></div>
+      <div id="stat"></div>
+    </div>
+    <div id="status" role="status">코트 준비 중…</div>
+    <script src="/game.js" defer></script>
+  </body>
+</html>

@@ -5,11 +5,19 @@ import {spawn} from 'node:child_process'
 import {WebSocketServer} from 'ws'
 import {Lobby} from './room.mjs'
 const port=Number(process.env.PORT|| (process.argv.includes('--qa')?8240:8243))
-const page=await readFile(new URL(process.argv.includes('--qa')?'.cache/test.html':'index.html',import.meta.url))
+const qa=process.argv.includes('--qa')
+const types={html:'text/html; charset=utf-8',js:'text/javascript',css:'text/css',ttf:'font/ttf',png:'image/png',jpg:'image/jpeg',webp:'image/webp',mp4:'video/mp4',mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',wasm:'application/wasm',glb:'model/gltf-binary',txt:'text/plain'}
 const server=createServer(async(req,res)=>{
- if(!['/','/index.html','/health'].includes(req.url.split('?')[0])||req.method!=='GET'){res.writeHead(404).end();return}
- if(req.url==='/health'){res.writeHead(200).end('ok');return}
- res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer'});res.end(process.argv.includes('--qa')?await readFile('.cache/test.html'):page)
+ const pathname=req.url.split('?')[0]
+ if(req.method!=='GET'||!/^\/[a-z0-9_.\/-]*$/i.test(pathname)||pathname.includes('..'))return res.writeHead(404).end()
+ if(pathname==='/health')return res.writeHead(200).end('ok')
+ if(pathname==='/classic')return res.writeHead(302,{Location:'/classic/'}).end()
+ const file=pathname.endsWith('/')?pathname+'index.html':pathname
+ if(qa&&file!=='/index.html')return res.writeHead(404).end()
+ try{
+  const page=await readFile(new URL(qa?'.cache/test.html':'dist'+file,import.meta.url))
+  res.writeHead(200,{'Content-Type':types[file.split('.').pop()]||'application/octet-stream','Cache-Control':'no-store','Referrer-Policy':'no-referrer'}).end(page)
+ }catch{res.writeHead(404).end()}
 })
 const wss=new WebSocketServer({server,path:'/play',maxPayload:4096,perMessageDeflate:false})
 await mkdir('.cache',{recursive:true})

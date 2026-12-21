@@ -44,8 +44,18 @@ if (test) {
   console.log((Buffer.byteLength(html) / 1e6).toFixed(2) + ' MB, .cache/test.html');
 } else {
   await mkdir('dist', { recursive: true });
-  await writeFile('dist/index.html', html, 'utf8');
+  await mkdir('dist/classic', {recursive:true});
+  await writeFile('dist/classic/index.html',html.replace('<head>', '<head><base href="/">'), 'utf8');
+  await build({entryPoints:['tour/main.js'],bundle:true,format:'iife',target:'es2021',minify:true,loader,define:{__TEST__:'false'},outdir:'dist',assetNames:'[dir]/[name]',outbase:'.',entryNames:'game'});
+  await copyFile('tour/index.html','dist/index.html');
+  await copyFile('tour/style.css','dist/style.css');
+  fs.cpSync('assets','dist/assets',{recursive:true});
+  fs.cpSync('node_modules/three/examples/jsm/libs/basis','dist/basis',{recursive:true});
+  await writeFile('dist/_headers','/*\n  Permissions-Policy: xr-spatial-tracking=(self)\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n');
+  await writeFile('dist/credits.txt',notices+'\nGame cast, AI character sheets final releases (Unlicense). Voice clips from JEPA Table Tennis and local Drama 3.\n');
   await copyFile('LICENSE', 'dist/LICENSE.txt');
+  await copyFile('licenses/Apache-2.0.txt','dist/basis/LICENSE.txt');
+  await copyFile('licenses/meshoptimizer.md','dist/meshoptimizer.txt');
   const copyAssets = (srcDir, dstDir) => {
     for (const ent of fs.readdirSync(srcDir, { withFileTypes: true })) {
       const s = path.join(srcDir, ent.name);
@@ -59,5 +69,5 @@ if (test) {
   };
   copyAssets('src', 'dist/src');
   await writeFile('play.html', html, 'utf8');
-  console.log((Buffer.byteLength(html) / 1e6).toFixed(2) + ' MB, dist/index.html + play.html');
+  console.log((Buffer.byteLength(html) / 1e6).toFixed(2) + ' MB classic bundle. Built dist/index.html, dist/classic/ and play.html');
 }

@@ -5,7 +5,7 @@
 *.md text eol=lf
 *.cmd text eol=crlf
 # Generated bundles include embedded shaders, licenses and large binary payloads.
-index.html -text -diff linguist-generated=true
+/index.html -text -diff linguist-generated=true
 play.html -text -diff linguist-generated=true
 *.webm binary
 *.mp4 binary
@@ -14,3 +14,6 @@ play.html -text -diff linguist-generated=true
 *.ttf binary
 *.mp3 binary
 *.wav binary
+
+*.ogg binary
+*.glb binary

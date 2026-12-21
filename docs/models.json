@@ -1,0 +1,29 @@
+{
+  "chatjip": {
+    "source": "chatjip-game-jacket-final.glb",
+    "original": "387ef84149003800007e38efa2a853ac3c27cf6d3b7d2ebca3202795ad228d59",
+    "bytes": 878392,
+    "hash": "4137d0214bfff7e5048199f0d56bae75d22082e95953e7647c7a4863b41d9f55",
+    "tris": 24489,
+    "draws": 1,
+    "joints": 92
+  },
+  "gemhwang": {
+    "source": "gemhwang-game-final.glb",
+    "original": "f9cad87b1056187a9ee46da35fad3209bb1314a2a3e797b715ca84ac2a0167f9",
+    "bytes": 1278296,
+    "hash": "9765917c536ec7cb8509603b824d4e5f7ca077620ea09074e5e7e7b249c2d8c2",
+    "tris": 37674,
+    "draws": 7,
+    "joints": 185
+  },
+  "claude": {
+    "source": "claude-game-final.glb",
+    "original": "77834e38e7d2603026c19c0fb2ee24699157d8428db23d1e9c23ba1c0a60a187",
+    "bytes": 1132504,
+    "hash": "57893f64e4518b38fb4b6dac7980ba71b365104a02ac629e689ba9811b1b20ca",
+    "tris": 39636,
+    "draws": 12,
+    "joints": 255
+  }
+}

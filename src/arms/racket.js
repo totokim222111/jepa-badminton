@@ -39,7 +39,7 @@ function surface(){
 }
 const W=99,H=128;
 const rim=a=>[W*sin(a)*(1+.047*cos(a)),H*cos(a)];
-function shell(){
+function shell(light=false){
   const geo=surface();
   const flare=(t,a)=>{
     const k=Math.abs(t-.5)*2;
@@ -53,7 +53,7 @@ function shell(){
     }
     return (u>.590&&u<.603)?0x91be0c:black;
   };
-  geo.rows(481,16,(t,a)=>{
+  geo.rows(light?101:481,light?7:16,(t,a)=>{
     const angle=t*tau,[x,y]=rim(angle);
     const k=cos(a)*(5.25+.65*abs(cos(angle)));
     const shine=.93+.10*cos(a*3)+.045*sin(t*2118+a*7);
@@ -67,9 +67,9 @@ function shell(){
     [147,3.60,dark],[148,3.60,ice],[150,3.57,dark],[155,3.53,black],[156,3.52,lime],
     [157,3.52,black],[224,3.44,graphite],[256,3.41,black],[257,3.41,ice],[259,3.41,ice],
     [260,3.41,black],[262,3.41,black],[263,3.41,lime],[295,3.53,lime],[296,3.58,black],
-    [302,3.84,black],[315,4.65,black],[321,5.65,dark],[326,8.67,dark],[330,9.5,dark],[332,4.3,dark]]);
+    [302,3.84,black],[315,4.65,black],[321,5.65,dark],[326,8.67,dark],[330,9.5,dark],[332,4.3,dark]],light?12:28);
   // Individual sunken grommets; each tube follows the normal to the hoop.
-  for(let i=0;i<76;i++){
+  for(let i=0;i<(light?0:76);i++){
     const a=tau*(i+.5)/76,[x,y]=rim(a),c=cos(a),s=sin(a);
     if(Math.abs(a-Math.PI)<.086)continue;
     geo.rows(5,8,(t,u,j,k)=>{
@@ -81,10 +81,10 @@ function shell(){
   }
   return geo.build(new T.MeshStandardMaterial({vertexColors:true,roughness:.26,metalness:.34,side:T.DoubleSide}));
 }
-function wrap(){
+function wrap(light=false){
   const geo=surface();
   // A stitched, perforated synthetic overgrip, wrapped along a bevelled octagonal handle.
-  geo.rows(191,32,(t,a,j,i)=>{
+  geo.rows(light?22:191,light?12:32,(t,a,j,i)=>{
     const edge=Math.max(0,1-t*13);
     const phase=(t*12+a/tau)%1;
     const seam=Math.exp(-Math.pow((phase-.5)*24,2));
@@ -93,13 +93,13 @@ function wrap(){
     return [r*cos(a),flat(-81,66,t),r*sin(a),i>184?0x1b2230:0x474c56,leather];
   });
   geo.spin([[-88,.1,0x161e27],[-88,12.8,0x253232],[-87.8,14.7,lime],[-87,16.6,lime],
-    [-86.5,17.3,dark],[-84,17.8,dark],[-82,17.84,black],[-80,17.65,black]],48,.018);
+    [-86.5,17.3,dark],[-84,17.8,dark],[-82,17.84,black],[-80,17.65,black]],light?12:48,.018);
   return geo.build(new T.MeshStandardMaterial({vertexColors:true,roughness:.79}));
 }
 function strings(){
   // Screen-space filtered intersections retain thin nylon even at grazing angles.
   const material=new T.ShaderMaterial({
-    side:T.DoubleSide,transparent:true,depthWrite:false,
+    side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true,
     uniforms:{},
     vertexShader:`
       varying vec2 p;
@@ -127,13 +127,12 @@ function strings(){
   let p=new T.Mesh(new T.PlaneGeometry(211,258),material);
   p.position.y=HEAD;p.renderOrder=4;return p;
 }
-export function makeRacket(){
+export function makeRacket(light=false){
   const obj=new T.Group();
   obj.name='Aero · 675';
   obj.scale.setScalar(.001);
-  const frame=shell();frame.name='Carbon frame';
+  const frame=shell(light);frame.name='Carbon frame';
   const nylon=strings();nylon.name='String bed';
-  obj.add(frame,wrap(),nylon);
+  obj.add(frame,wrap(light),nylon);
   return obj;
 }
-
