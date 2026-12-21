@@ -218,7 +218,7 @@ export function createCharacterPhysics(T, root, options = {}) {
     sensors.push(s)
     return s
   }
-  function sense(s, dt, snap) {
+  function sense(s, dt, snap, smoothing) {
     from(s.f, s.offset, s.now)
     if (snap) {
       s.vel.setScalar(0)
@@ -232,7 +232,7 @@ export function createCharacterPhysics(T, root, options = {}) {
         .subVectors(v, s.vel)
         .multiplyScalar(1 / dt)
         .clampLength(0, 140)
-      s.acc.lerp(temp, 1 - Math.exp(-42 * dt))
+      s.acc.lerp(temp, smoothing)
       s.vel.copy(v)
     }
     s.last.copy(s.now)
@@ -451,9 +451,10 @@ export function createCharacterPhysics(T, root, options = {}) {
     seg.subVectors(b, a)
     sep.subVectors(p, a)
     sep.addScaledVector(seg, -sat(sep.dot(seg) / Math.max(1e-10, seg.lengthSq())))
-    const len = sep.length(),
-      radius = r * scale
-    if (len < radius && len > 1e-7) p.addScaledVector(sep, radius / len - 1)
+    const d2 = sep.lengthSq(), radius = r * scale
+    if (d2 >= radius * radius || d2 <= 1e-14) return false
+    p.addScaledVector(sep, radius / Math.sqrt(d2) - 1)
+    return true
   }
   const turn = Q(),
     swing = Q(),
@@ -503,15 +504,16 @@ export function createCharacterPhysics(T, root, options = {}) {
         for (let rep = 0; rep < 3; rep++) {
           b.dir.subVectors(b.p, prev.p).normalize()
           b.p.copy(prev.p).addScaledVector(b.dir, len)
-          if (g.short || g.bob) continue
-          if (f === D) outside(b.p, headAt, neckAt, 0.107)
-          outside(b.p, neckAt, chestAt, g.front ? 0.1 : 0.117)
-          outside(b.p, chestAt, backAt, g.front ? 0.138 : 0.151)
-          outside(b.p, backAt, lowAt, 0.148)
+          if (g.short || g.bob) break
+          let corrected = f === D && outside(b.p, headAt, neckAt, 0.107)
+          corrected = outside(b.p, neckAt, chestAt, g.front ? 0.1 : 0.117) || corrected
+          corrected = outside(b.p, chestAt, backAt, g.front ? 0.138 : 0.151) || corrected
+          corrected = outside(b.p, backAt, lowAt, 0.148) || corrected
           for (const arm of arms) {
-            outside(b.p, arm.u, arm.v, g.front ? 0.064 : 0.079)
-            outside(b.p, arm.v, arm.w, 0.062)
+            corrected = outside(b.p, arm.u, arm.v, g.front ? 0.064 : 0.079) || corrected
+            corrected = outside(b.p, arm.v, arm.w, 0.062) || corrected
           }
+          if (!corrected) break
         }
         // Limit the correction at a deep body overlap rather than tearing the lock.
         b.dir.subVectors(b.p, prev.p).normalize()
@@ -616,10 +618,10 @@ export function createCharacterPhysics(T, root, options = {}) {
       clamp(settings.clearance, -0.008, 0.025)
     const height = l.h * y + l.c * along
     const edge = Math.max(0, -axial, axial - l.len)
-    const d = Math.hypot(lateral, edge)
+    const d = Math.sqrt(lateral * lateral + edge * edge)
     // Round the capsule edge: a continuous separation from a sideways
     // panel even as the leg moves across the sagittal midline.
-    if (height >= 0) return Math.hypot(d, height) - radius
+    if (height >= 0) return Math.sqrt(d * d + height * height) - radius
     return d - radius + height * smooth(radius + 0.078, radius - 0.026, d)
   }
   const probe = V()
@@ -651,14 +653,20 @@ export function createCharacterPhysics(T, root, options = {}) {
     // Bound the shear between neighbouring pleats. Unilateral projection
     // displaces a free neighbour, never lowers an already supported panel.
     for (let k = 0; k < 5; k++) {
+      let changed = false
       for (const b of rings)
         for (let i = 0; i < 24; i++) {
           const a = b[i],
             L = b[(i + 23) % 24],
             R = b[(i + 1) % 24]
           const x = Math.max(L.floor, R.floor)
-          a.floor = Math.max(a.floor, x - (0.16 + 0.035 * a.j))
+          const next = x - (0.16 + 0.035 * a.j)
+          if (next > a.floor) {
+            a.floor = next
+            changed = true
+          }
         }
+      if (!changed) break
     }
     for (const col of panels) {
       const e = col.e
@@ -759,14 +767,31 @@ export function createCharacterPhysics(T, root, options = {}) {
         m.index === -2 ? m.old + Math.max(0, 1 - m.old) * 0.34 : m.index < 0 ? 0 : pleats[m.index].x
   }
 
+  // The renderer will perform the full skin traversal. Here we only read
+  // the torso, colliders and parents of the procedural chains. The chain
+  // writer refreshes each solved child in order, including skirt and hair.
+  const anchors = new Set()
+  function requireNode(b) {
+    if (!b || b === root || anchors.has(b)) return
+    requireNode(b.parent)
+    anchors.add(b)
+  }
+  if (settings.rendererUpdatesSkin) {
+    for (const b of [hips, chest, neck, head]) requireNode(b)
+    for (const arm of arms) requireNode(arm.end)
+    for (const l of legs) requireNode(l.knee)
+    const driven = new Set(owned.map(a => a.b))
+    for (const a of owned) if (!driven.has(a.b.parent)) requireNode(a.b.parent)
+  }
   const parts = ['hair', 'bust', 'skirt', 'jacket']
-  function update(dt, windVelocity) {
+  function update(dt, windVelocity, idle = false) {
     if (!(Number.isFinite(dt) && dt >= 0)) throw Error('dt must be elapsed seconds')
     if (applied) throw Error('Call physics.restore() before mixer/IK, then physics.update(dt)')
     if (windVelocity) wind.copy(windVelocity)
     save()
     if (settings.jointFallback) supportJoints()
-    root.updateWorldMatrix(true, true)
+    root.updateWorldMatrix(true, !settings.rendererUpdatesSkin)
+    for (const b of anchors) b.updateWorldMatrix(false, false)
     scale = temp.setFromMatrixScale(root.matrixWorld).x
     if (!Number.isFinite(scale) || scale < 1e-6) {
       restore()
@@ -789,7 +814,8 @@ export function createCharacterPhysics(T, root, options = {}) {
     oldScale = scale
     fresh = false
     const elapsed = snap ? 0 : dt
-    for (const s of sensors) sense(s, elapsed, snap)
+    const smoothing = 1 - Math.exp(-42 * elapsed)
+    for (const s of sensors) sense(s, elapsed, snap, smoothing)
     world(head, headAt)
     world(neck, neckAt)
     world(chest, chestAt)
@@ -807,7 +833,7 @@ export function createCharacterPhysics(T, root, options = {}) {
     load.y += 9.81
     load.clampLength(0, 9.81)
     if (settings.skirt && panels.length) support()
-    const steps = Math.max(1, Math.ceil(elapsed * 120 - 1e-6)),
+    const steps = Math.max(1, Math.ceil(elapsed * (idle ? 60 : 120) - 1e-6)),
       h = elapsed / steps
     for (let j = 0; j < steps; j++) {
       if (settings.bust) softTissue(h, snap)
@@ -818,7 +844,7 @@ export function createCharacterPhysics(T, root, options = {}) {
     if (settings.bust) writeTorso()
     if (settings.hair) writeHair()
     if (settings.skirt && panels.length) writeSkirt()
-    root.updateMatrixWorld(true)
+    if (!settings.rendererUpdatesSkin) root.updateMatrixWorld(true)
     frame++
   }
   function dispose() {

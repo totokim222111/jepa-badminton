@@ -53,7 +53,9 @@ function shell(light=false){
     }
     return (u>.590&&u<.603)?0x91be0c:black;
   };
-  geo.rows(light?101:481,light?7:16,(t,a)=>{
+  // The AI's hoop retains the string plane, centre and sweep radius.
+  const rival=light==='rival'
+  geo.rows(rival?49:light?101:481,rival?5:light?7:16,(t,a)=>{
     const angle=t*tau,[x,y]=rim(angle);
     const k=cos(a)*(5.25+.65*abs(cos(angle)));
     const shine=.93+.10*cos(a*3)+.045*sin(t*2118+a*7);
@@ -67,7 +69,7 @@ function shell(light=false){
     [147,3.60,dark],[148,3.60,ice],[150,3.57,dark],[155,3.53,black],[156,3.52,lime],
     [157,3.52,black],[224,3.44,graphite],[256,3.41,black],[257,3.41,ice],[259,3.41,ice],
     [260,3.41,black],[262,3.41,black],[263,3.41,lime],[295,3.53,lime],[296,3.58,black],
-    [302,3.84,black],[315,4.65,black],[321,5.65,dark],[326,8.67,dark],[330,9.5,dark],[332,4.3,dark]],light?12:28);
+    [302,3.84,black],[315,4.65,black],[321,5.65,dark],[326,8.67,dark],[330,9.5,dark],[332,4.3,dark]],rival?6:light?12:28);
   // Individual sunken grommets; each tube follows the normal to the hoop.
   for(let i=0;i<(light?0:76);i++){
     const a=tau*(i+.5)/76,[x,y]=rim(a),c=cos(a),s=sin(a);
@@ -84,7 +86,8 @@ function shell(light=false){
 function wrap(light=false){
   const geo=surface();
   // A stitched, perforated synthetic overgrip, wrapped along a bevelled octagonal handle.
-  geo.rows(light?22:191,light?12:32,(t,a,j,i)=>{
+  const rival=light==='rival'
+  geo.rows(rival?6:light?22:191,rival?8:light?12:32,(t,a,j,i)=>{
     const edge=Math.max(0,1-t*13);
     const phase=(t*12+a/tau)%1;
     const seam=Math.exp(-Math.pow((phase-.5)*24,2));
@@ -93,7 +96,7 @@ function wrap(light=false){
     return [r*cos(a),flat(-81,66,t),r*sin(a),i>184?0x1b2230:0x474c56,leather];
   });
   geo.spin([[-88,.1,0x161e27],[-88,12.8,0x253232],[-87.8,14.7,lime],[-87,16.6,lime],
-    [-86.5,17.3,dark],[-84,17.8,dark],[-82,17.84,black],[-80,17.65,black]],light?12:48,.018);
+    [-86.5,17.3,dark],[-84,17.8,dark],[-82,17.84,black],[-80,17.65,black]],rival?8:light?12:48,.018);
   return geo.build(new T.MeshStandardMaterial({vertexColors:true,roughness:.79}));
 }
 function strings(){

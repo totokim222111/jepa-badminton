@@ -10,7 +10,7 @@ export function makeImpact(scene){
  const pos=new T.BufferAttribute(buf,3).setUsage(T.DynamicDrawUsage)
  const colors=new T.BufferAttribute(new Float32Array(buf.length),3).setUsage(T.DynamicDrawUsage)
  geom.setAttribute('position',pos);geom.setAttribute('color',colors)
- const ink=new T.MeshBasicMaterial({color:0xffffff,vertexColors:true,transparent:true,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending})
+ const ink=new T.MeshBasicMaterial({color:0xffffff,vertexColors:true,transparent:true,side:T.DoubleSide,forceSinglePass:true,depthWrite:false,blending:T.AdditiveBlending})
  const mesh=new T.Mesh(geom,ink)
  mesh.frustumCulled=false;mesh.visible=false;mesh.renderOrder=3;scene.add(mesh)
  const shade=new T.Color()
@@ -70,7 +70,7 @@ export function makeWake(scene){
  const geo=new T.BufferGeometry(),pos=new T.BufferAttribute(vertices,3).setUsage(T.DynamicDrawUsage)
  geo.setIndex(indices);geo.setAttribute('position',pos)
  geo.setAttribute('color',new T.Float32BufferAttribute(weights,3))
- const ink=new T.MeshBasicMaterial({transparent:true,vertexColors:true,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending})
+ const ink=new T.MeshBasicMaterial({transparent:true,vertexColors:true,side:T.DoubleSide,forceSinglePass:true,depthWrite:false,blending:T.AdditiveBlending})
  const ribbon=new T.Mesh(geo,ink)
  scene.add(ribbon);ribbon.frustumCulled=false;ribbon.visible=false
  const along=new T.Vector3(),lateral=new T.Vector3(),up=new T.Vector3(),radial=new T.Vector3()

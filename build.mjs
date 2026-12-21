@@ -50,6 +50,8 @@ if (test) {
   await copyFile('tour/index.html','dist/index.html');
   await copyFile('tour/style.css','dist/style.css');
   fs.cpSync('assets','dist/assets',{recursive:true});
+  const { writeCourtLevels } = await import('./tools/court-lod.mjs');
+  await writeCourtLevels('dist/assets/court');
   fs.cpSync('node_modules/three/examples/jsm/libs/basis','dist/basis',{recursive:true});
   await writeFile('dist/_headers','/*\n  Permissions-Policy: xr-spatial-tracking=(self)\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n');
   await writeFile('dist/credits.txt',notices+'\nGame cast, AI character sheets final releases (Unlicense). Voice clips from JEPA Table Tennis and local Drama 3.\n');

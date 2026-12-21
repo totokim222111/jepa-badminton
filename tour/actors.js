@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { loadLevels } from './court-lod.js'
 import { makeRacket } from '../src/arms/racket.js'
 import { createCharacterPhysics } from './character-physics.mjs'
 import { clamp } from '../src/flight.js'
@@ -26,10 +27,16 @@ const a = v(),
   q1 = q(),
   q2 = q()
 const pos = (o, out) => out.setFromMatrixPosition(o.matrixWorld)
+// All three game rigs have uniform positive scale. Walk the solved links
+// parent first, keeping their world matrices current. getWorldQuaternion()
+// would recompose every ancestor and updateMatrixWorld every descendant.
+const worldRotation = new T.Matrix4()
+const readQ = (o, out) => out.setFromRotationMatrix(worldRotation.extractRotation(o.matrixWorld))
+const update = (o) => o.updateWorldMatrix(false, false)
 function turn(o, delta) {
-  const parent = o.parent.getWorldQuaternion(q1)
+  const parent = readQ(o.parent, q1)
   o.quaternion.premultiply(q2.copy(parent).invert().multiply(delta).multiply(parent))
-  o.updateMatrixWorld(true)
+  update(o)
 }
 function aim(o, child, goal) {
   pos(o, here)
@@ -46,7 +53,7 @@ function twistControl(joint, axisLocal) {
     from = v(),
     dest = v()
   return (dt, reset, rate) => {
-    joint.getWorldQuaternion(current)
+    readQ(joint, current)
     if (reset) {
       prev.copy(current)
       return
@@ -55,8 +62,8 @@ function twistControl(joint, axisLocal) {
     dest.copy(axisLocal).applyQuaternion(current)
     carry.setFromUnitVectors(from, dest).multiply(prev)
     prev.copy(carry).rotateTowards(current, dt * rate)
-    joint.quaternion.copy(joint.parent.getWorldQuaternion(q1).invert()).multiply(prev)
-    joint.updateMatrixWorld(true)
+    joint.quaternion.copy(readQ(joint.parent, q1).invert()).multiply(prev)
+    update(joint)
   }
 }
 // Two-link IK in actor space, adapted from JEPA Table Tennis.
@@ -69,6 +76,8 @@ function chain(B, side, leg = false) {
   const upperTwist = twistControl(base, mid.position.clone().normalize())
   const lowerTwist = twistControl(mid, tip.position.clone().normalize())
   return function (target, x, y, z, dt, reset) {
+    update(base)
+    update(mid)
     pos(base, a)
     axis.subVectors(target, a)
     const l = clamp(axis.length(), Math.abs(u - w) + 0.002, u + w - 0.0003)
@@ -82,8 +91,11 @@ function chain(B, side, leg = false) {
     const end = pole.copy(axis).multiplyScalar(l).add(a)
     aim(base, mid, el)
     if (!leg) upperTwist(dt, reset, 10)
+    update(mid)
+    update(tip)
     aim(mid, tip, end)
     if (!leg) lowerTwist(dt, reset, 13)
+    update(tip)
     return pos(tip, b)
   }
 }
@@ -91,12 +103,39 @@ const goal = v(),
   grip = v(),
   contact = v(),
   basis = new T.Matrix4()
+// The normal pass already needs the blended bind-space matrix. Reuse it
+// for position too. Many face and hair vertices have one active influence.
+function courtShader(shader) {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <skinbase_vertex>', '')
+    .replace('#include <skinnormal_vertex>', `
+      #ifdef USE_SKINNING
+        mat4 blend = getBoneMatrix(skinIndex.x) * skinWeight.x;
+        if (skinWeight.y != 0.0) blend += getBoneMatrix(skinIndex.y) * skinWeight.y;
+        if (skinWeight.z != 0.0) blend += getBoneMatrix(skinIndex.z) * skinWeight.z;
+        if (skinWeight.w != 0.0) blend += getBoneMatrix(skinIndex.w) * skinWeight.w;
+        mat4 skinMatrix = bindMatrixInverse * blend * bindMatrix;
+        objectNormal = mat3(skinMatrix) * objectNormal;
+        #ifdef USE_TANGENT
+          objectTangent = mat3(skinMatrix) * objectTangent;
+        #endif
+      #endif`)
+    .replace('#include <skinning_vertex>', `
+      #ifdef USE_SKINNING
+        transformed = (skinMatrix * vec4(transformed, 1.0)).xyz;
+      #endif`)
+  // Same texture and coordinates for base color and the cast's fill light.
+  shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `
+    #ifdef USE_MAP
+      totalEmissiveRadiance *= sampledDiffuseColor.rgb;
+    #endif`)
+}
 export function actor(root, id) {
   const B = {},
     bones = [],
     morph = [],
     group = new T.Group(),
-    bat = makeRacket(true)
+    bat = makeRacket('rival')
   const [frame, wrap] = bat.children
   const shell = mergeGeometries([frame.geometry, wrap.geometry])
   frame.geometry.dispose()
@@ -110,23 +149,38 @@ export function actor(root, id) {
   root.traverse((o) => {
     if (o.isBone) {
       B[o.name.replace('J_Bip_', '')] = o
-      o.rest = o.quaternion.clone()
-      bones.push(o)
+      if (o.name.startsWith('J_Bip_')) {
+        o.rest = o.quaternion.clone()
+        bones.push(o)
+      }
     }
     if (!o.isMesh) return
     o.frustumCulled = false
-    if (o.morphTargetDictionary) morph.push(o)
+    if (o.morphTargetDictionary) {
+      // Drop only visemes that this game never writes. No change to the
+      // six animated expressions, including their original blend weights.
+      const names = ['blink', 'aa', 'oh', 'joy', 'angry', 'sorrow']
+      const keep = names.map(k => o.morphTargetDictionary[k])
+      if (keep.every(Number.isInteger)) {
+        const targets = o.geometry.morphAttributes
+        for (const key of Object.keys(targets)) targets[key] = keep.map(i => targets[key][i])
+        o.morphTargetInfluences = keep.map(i => o.morphTargetInfluences[i])
+        o.morphTargetDictionary = Object.fromEntries(names.map((k, i) => [k, i]))
+      }
+      morph.push(o)
+    }
     const m = o.material
     m.roughness = 0.82
     m.metalness = 0.02
     m.forceSinglePass = true
     m.emissive?.copy(m.color).multiplyScalar(0.27)
-    m.emissiveMap = m.map
+    m.emissiveMap = null
+    if (m.isMeshStandardMaterial) m.onBeforeCompile = courtShader
     if (m.map) m.map.colorSpace = T.SRGBColorSpace
   })
   root.updateMatrixWorld(true)
   const arc = makeArc(group, id)
-  const physics = createCharacterPhysics(T, root, { bust: false })
+  const physics = createCharacterPhysics(T, root, { bust: false, rendererUpdatesSkin: true })
   const arms = [chain(B, 'R'), chain(B, 'L')],
     legs = [chain(B, 'R', true), chain(B, 'L', true)]
   const ankle = pos(B.R_Foot, a).y + [0.046, 0.012, 0.004][id]
@@ -174,13 +228,13 @@ export function actor(root, id) {
       .multiply(global.setFromAxisAngle(axisX, pitch))
       .multiply(global.setFromAxisAngle(axisZ, roll))
     // Defer the descendant traversal until the whole torso has its pose.
-    const parent = joint.parent.getWorldQuaternion(q1)
+    const parent = readQ(joint.parent, q1)
     joint.quaternion.premultiply(q2.copy(parent).invert().multiply(rotation).multiply(parent))
     joint.updateWorldMatrix(false, false)
   }
   function orient(joint, quat) {
-    joint.quaternion.copy(joint.parent.getWorldQuaternion(q1).invert()).multiply(quat)
-    joint.updateMatrixWorld(true)
+    joint.quaternion.copy(readQ(joint.parent, q1).invert()).multiply(quat)
+    update(joint)
   }
   // Select a grip on the shaft-length sphere around the shuttle. Constrain
   // it to the reachable shoulder sphere; retain elbow bend for compact shots.
@@ -211,7 +265,7 @@ export function actor(root, id) {
   }
   let lastState = null,
     clock = -1
-  function draw(state, g, slot, time, dt, mouth, menu = false) {
+  function draw(state, g, slot, time, dt, mouth, menu = false, xr = false) {
     group.visible = true
     const reset = lastState !== state
     if (!menu && !reset && clock === g.clock) dt = 0
@@ -219,7 +273,6 @@ export function actor(root, id) {
     clock = g?.clock
     group.position.setScalar(0)
     group.rotation.set(0, 0, 0)
-    group.updateWorldMatrix(false,false)
     physics.restore()
     for (const o of bones) o.quaternion.copy(o.rest)
     const sign = slot === 2 ? -1 : 1
@@ -307,7 +360,7 @@ export function actor(root, id) {
       rootHeight = Math.min(rootHeight, bound)
     }
     root.position.set(localX, rootHeight + jump, localZ)
-    root.updateWorldMatrix(false,false)
+    B.C_Hips.parent.updateWorldMatrix(true, false)
     rotate(B.C_Hips, pelvis, 0.14 * lean, 0.11 * roll)
     const twist = trunk - pelvis
     rotate(B.C_Spine, twist * 0.34, lean * 0.37, 0.34 * roll)
@@ -334,7 +387,6 @@ export function actor(root, id) {
     // Elevate the clavicle before the elbow on the overhead wind-up.
     rotate(B.R_Shoulder, 0.28 * release - 0.17 * turnIn, 0, -0.34 * attack - 0.12 * load)
     rotate(B.L_Shoulder, -0.15 * load, 0, over ? 0.28 * load : 0)
-    root.updateMatrixWorld(true)
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1,
         f = feet[i]
@@ -355,6 +407,7 @@ export function actor(root, id) {
         .multiply(ankleRest[i])
       orient(foot, footYaw)
     }
+    update(B.R_UpperArm)
     pos(B.R_UpperArm, shoulder)
     contactKey(contact, over, low, back, service)
     sampleStroke(stroke, name, t, impact)
@@ -429,7 +482,6 @@ export function actor(root, id) {
         B['L_' + f + j]?.rotateZ(0.28 + 0.42 * win)
       }
     B.R_Thumb2?.rotateY(-0.52)
-    B.R_Hand.updateMatrixWorld(true)
     bat.position.copy(wrist).addScaledVector(knuckle, 0.047)
     error.copy(contact).sub(bat.position).addScaledVector(dir, -0.456)
     const blink = Math.max(0, 1 - Math.abs(((rest + id * 0.66) % 3.6) - 0.12) / 0.08) * (1 - active)
@@ -447,7 +499,11 @@ export function actor(root, id) {
     group.position.set(state.x, 0, state.z)
     group.rotation.y = slot === 2 ? Math.PI : menu ? -0.26 : 0
     wind.set(-state.vx * 0.17, 0, -state.vz * 0.17)
-    physics.update(Math.min(0.04, dt), wind)
+    // Limit catch-up after a missed XR frame. Never delay the stroke or IK.
+    // Still solve every frame. Idle distant cloth uses one step, the
+    // partner and anyone reaching or running retain the full substeps.
+    const idle = xr && !menu && slot !== 2 && g.mode === 1 && Math.abs(raw) > 0.55 && run < 0.4
+    physics.update(Math.min(xr ? 1 / 60 : 0.04, dt), wind, idle)
     return bat
   }
   return {
@@ -467,7 +523,9 @@ export function loadCast(renderer) {
   return Promise.all(
     cast.map(async (name, i) => {
       const { scene } = await loader.loadAsync('/assets/models/' + name + '.glb')
-      return actor(scene, i)
+      const athlete = actor(scene, i)
+      athlete.detail = await loadLevels(scene, name)
+      return athlete
     })
   ).finally(() => ktx.dispose())
 }

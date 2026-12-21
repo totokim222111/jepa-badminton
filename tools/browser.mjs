@@ -181,10 +181,22 @@ try {
   report.xrRally = await metric()
   assert(report.xrRally.tris <= 150000 && report.xrRally.calls <= 100)
   await p.screenshot({ path: dir + 'xrswing.png' })
+  await p.waitForFunction(() => __qaHook.cadence.total >= 72)
   await button('y-button', 1, 'left')
   await button('y-button', 0, 'left')
   await p.waitForFunction(() => __qaHook.ui.page === 'pause')
   await snap('xrpause')
+  report.xrCadence = await p.evaluate(() => {
+    const h = __qaHook
+    return {
+      ...h.cadence.summary(),
+      pressure: h.cadence.pressure,
+      label: h.ui.data.rows.find(r => r.note?.startsWith('XR '))?.note,
+    }
+  })
+  assert.match(report.xrCadence.label, /FPS.*P95/)
+  assert(report.xrCadence.n >= 72 && report.xrCadence.n <= 360)
+  assert(report.xr.tris <= 115000 && report.xrRally.tris <= 115000)
   report.paused = await p.evaluate(() => __qaHook.game.clock)
   await p.waitForTimeout(240)
   assert.equal(report.paused, await p.evaluate(() => __qaHook.game.clock))

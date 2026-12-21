@@ -43,6 +43,27 @@ export function fly(start,target,kind,power=1,risk=0,budget=Infinity) {
   const cap=Math.min(budget,kind==='smash'?46+power*56:kind==='drive'?22+power*23:high?86:45)
   const tape=height(start.x+S*X)+.033
   let velocity,ny
+  // Only the top speed matters when testing the range limit. In the
+  // slope search stop as soon as the velocity bracket proves which side
+  // of the tape the final launch is on. Do the complete solve for the
+  // chosen shot so the flight samples and collision clock stay identical.
+  const maxV=p=>cap/Math.sqrt(1+p*p)
+  const reaches=p=>advance(D,N,start.y,maxV(p),p)>=.02195
+  const atTape=(v,p)=>advance(S,Math.ceil(N*S/D),start.y,v,p)
+  function clears(p,minimum) {
+    let a=.6,b=maxV(p)
+    if(atTape(b,p)<minimum||!reaches(p))return false
+    for(let i=0;i<19;i++){
+      const v=(a+b)*.5
+      const short=advance(D,N,start.y,v,p)<.022
+      if(short)a=v;else b=v
+      if(i>=2&&i%2===0){
+        if(short&&atTape(a,p)>=minimum)return true
+        if(!short&&atTape(b,p)<minimum)return false
+      }
+    }
+    return atTape(b,p)>=minimum
+  }
   function solve(p) {
     let a=.6,b=cap/Math.sqrt(1+p*p)
     for(let i=0;i<19;i++){
@@ -62,21 +83,21 @@ export function fly(start,target,kind,power=1,risk=0,budget=Infinity) {
     let lo=mid,hi=slope
     for(let i=0;i<10;i++){
       const p=(lo+hi)/2
-      if(solve(p)>=.02195)lo=p;else hi=p
+      if(reaches(p))lo=p;else hi=p
     }
     slope=lo;ground=solve(slope)
   }
   if(ground<.02195||ny<tape+gap){
     let a=slope,b=Math.max(slope+.02,Math.min(2.7,(tape+gap-start.y)/S+.96,Math.max(mid,2.8-.153*D)))
-    while(b>mid&&solve(b)<.02195)b=Math.max(mid,b-.08)
-    if(solve(b)<.02195) {
+    while(b>mid&&!reaches(b))b=Math.max(mid,b-.08)
+    if(!reaches(b)) {
       // Back off an unreachable target along the same line.
       if(D>S+.44)return fly(start,{x:target.x-X*.34,z:target.z-Z*.34},kind,power,risk,budget)
       velocity=cap;slope=mid;solve(mid)
     }
     for(let i=0;i<12;i++){
       const h=(a+b)*.5
-      if(solve(h)<.02195||ny<tape+gap)a=h;else b=h
+      if(!clears(h,tape+gap))a=h;else b=h
     }
     slope=b;solve(slope)
   }

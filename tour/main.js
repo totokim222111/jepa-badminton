@@ -11,6 +11,7 @@ import { Match, defaultSettings, base } from './game.js'
 import { pose, anchor, transform, applyGrip, solveGrip, buttonMenu, shape, Swing } from './control.js'
 import { Sound } from './sound.js'
 import { names, tr, layout, html, change } from './menu.js'
+import { Cadence } from './cadence.js'
 import { spatial } from './panel.js'
 
 const $ = (id) => document.getElementById(id)
@@ -47,7 +48,8 @@ const scene = new T.Scene(),
 const xr = renderer.xr
 xr.enabled = true
 xr.setReferenceSpaceType('local-floor')
-xr.setFramebufferScaleFactor(0.9)
+xr.setFramebufferScaleFactor(0.85)
+const cadence = new Cadence()
 scene.add(rig, arena)
 rig.add(camera)
 const hemi = new T.HemisphereLight(0xfff6f1, 0xc9e4ff, 1.43),
@@ -184,11 +186,16 @@ function resize() {
 }
 function show(page, note = '', align = false) {
   if (page && ['lobby', 'pause', 'over'].includes(page)) returnTo = page
+  if (page) cadence.break()
   ui.page = page
   notice = note
   if (page !== 'calibrate') heldGrip = null
   featured = active ? game.lineup[0] : Math.max(0, s.opponent - 1)
   ui.data = page ? layout(s, page, game, xrActive, supported, notice) : null
+  if (page === 'pause' || page === 'over') {
+    const label = cadence.label(s.lang)
+    if (label) ui.data.rows.splice(2, 0, { note: label })
+  }
   if (xrActive) {
     $('shell').hidden = $('hud').hidden = true
     panel.show(ui, head, align)
@@ -258,6 +265,8 @@ function action(key, d = 0) {
     case 'play':
       if (!ready) return
       active = true
+      cadence.reset()
+      if (xrActive) xr.setFoveation(0.65)
       game.start()
       show('')
       break
@@ -355,7 +364,8 @@ async function enterXR() {
     sessionSpace = xr.getReferenceSpace()
     sessionSpace.addEventListener('reset', recenter)
     if (session.supportedFrameRates?.includes(72)) session.updateTargetFrameRate?.(72).catch(() => {})
-    xr.setFoveation(0.6)
+    cadence.reset()
+    xr.setFoveation(0.65)
     xrActive = true
     needAnchor = true
     menuPressed = false
@@ -407,7 +417,7 @@ function input(frame, dt) {
     const h = hands[src.handedness === 'right' ? 0 : 1]
     h.pad = src.gamepad
     menu ||= buttonMenu(src)
-    const ray = frame.getPose(src.targetRaySpace, sessionSpace)
+    const ray = (ui.page || menu) && frame.getPose(src.targetRaySpace, sessionSpace)
     if (ray) h.ray = transform(h.aim, ray.transform, rig)
     const p = src.gripSpace && frame.getPose(src.gripSpace, sessionSpace)
     if (p) {
@@ -553,6 +563,7 @@ function render(dt) {
     const dy = camera.position.z * Math.tan((camera.fov * Math.PI) / 360)
     const mobile = innerWidth <= 800 && innerHeight > innerWidth
     lobby.x = dy * camera.aspect * (mobile ? 0.26 : 0.46)
+    actors[featured].detail(0)
     actors[featured].draw(lobby, null, 0, elapsed, dt, 0, true)
     actors[featured].group.position.y = mobile ? 0.5 : 0.145
     actors[featured].group.scale.setScalar(mobile ? 0.91 : 1)
@@ -590,6 +601,7 @@ function render(dt) {
     if (xrActive && !active && ui.page === 'lobby' && s.opponent) {
       lobby.x = s.hand ? 1.71 : -1.71
       lobby.z = base - 2.54
+      actors[featured].detail(0)
       actors[featured].draw(lobby, null, 0, elapsed, dt, 0, true)
       actors[featured].group.rotation.y = s.hand ? -0.46 : 0.46
       shadow.setVisible(true)
@@ -600,10 +612,15 @@ function render(dt) {
       shadow.update(g.actors, b)
       g.actors.forEach((a, i) => {
         const athlete = actors[a.id]
-        if (athlete.resolved === a) {
+        // Stable roles avoid switching topology mid-stroke as players move.
+        // Only the distant pair need reduced detail at normal cadence.
+        const level = i === 2 ? (cadence.pressure ? 1 : 0) : (cadence.pressure ? 3 : 2)
+        athlete.detail(xrActive && g.mode === 1 ? level : 0)
+        if (athlete.resolved === a || (ui.page && athlete.shown === a)) {
           athlete.resolved = null
           athlete.group.visible = true
-        } else athlete.draw(a, g, i, elapsed, dt, sound.mouth(a.id))
+        } else athlete.draw(a, g, i, elapsed, dt, sound.mouth(a.id), false, xrActive)
+        athlete.shown = a
       })
       if (!ui.page) hud()
     }
@@ -624,6 +641,7 @@ function frame(ms, xrf) {
   if (xrActive) input(xrf, dt)
   else desktop(dt)
   if (!ui.page && active) {
+    if (xrActive && cadence.sample(ms)) xr.setFoveation(cadence.pressure ? 0.9 : 0.65)
     prev.copy(game.ball)
     const flight = game.flight,
       phase = game.phase
@@ -649,7 +667,7 @@ async function boot() {
   // Resolve the same pose used for this rendered frame before awarding an AI return.
   game.contactCheck = (a, i, dt) => {
     const athlete = actors[a.id]
-    athlete.draw(a, game, i, elapsed, dt, sound.mouth(a.id))
+    athlete.draw(a, game, i, elapsed, dt, sound.mouth(a.id), false, xrActive)
     athlete.resolved = a
     return athlete.onStrings()
   }
@@ -687,9 +705,12 @@ async function boot() {
     a.group.getObjectByName('Swing').visible = true
   }
   bat.position.set(0.24, 1.1, base - 0.62)
-  renderer.render(scene, camera)
-  await new Promise((resolve) => requestAnimationFrame(resolve))
-  renderer.render(scene, camera)
+  for (const level of [0, 1, 2, 3]) {
+    for (const a of actors) a.detail(level)
+    renderer.render(scene, camera)
+    await new Promise(resolve => requestAnimationFrame(resolve))
+  }
+  for (const a of actors) a.detail(0)
   for (const a of actors) a.group.getObjectByName('Swing').visible = false
   render(0.01)
   canvas.style.visibility = ''
@@ -701,6 +722,7 @@ async function boot() {
   if (review)
     window.__qaHook = {
       game,
+      cadence,
       s,
       actors,
       scene,
