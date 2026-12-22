@@ -425,12 +425,16 @@ footer svg {
 #skip {
   position: absolute;
   right: 3%;
-  bottom: 5%;
+  top: 4%;
   font-size: clamp(15px, 1.5vw, 25px);
   color: #ffe337;
   background: #081734ed;
 }
 @media (max-aspect-ratio: 1/1) {
+  #skip {
+    top: auto;
+    bottom: 5%;
+  }
   #start {
     height: 72vw;
   }
