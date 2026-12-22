@@ -36,12 +36,15 @@ const scripts = [
     rally: ['아직 안 끝났습니다.', 'Not yet!'],
   },
 ]
+const court = '/src/audio/court.wav'
 export class Sound {
   constructor(s) {
     this.s = s
     this.busy = null
     this.cache = new Map()
+    this.decoded = new Map()
     this.until = 0
+    this.ear = { x: 0, z: 0, rx: 1, rz: 0 }
   }
   async unlock() {
     if (!this.ctx) {
@@ -50,7 +53,8 @@ export class Sound {
       this.an.fftSize = 256
       this.values = new Float32Array(256)
       this.an.connect(this.ctx.destination)
-      this.load('/src/audio/court.wav')
+      this.load(court)
+      this.synth()
       this.preload()
     }
     await this.ctx.resume()
@@ -70,28 +74,78 @@ export class Sound {
         fetch(url)
           .then((r) => r.arrayBuffer())
           .then((b) => this.ctx.decodeAudioData(b))
+          .then((b) => (this.decoded.set(url, b), b))
           .catch(() => null)
       )
     return this.cache.get(url)
   }
-  async fx(k, volume = 1, rate = 1, x = 0) {
-    if (!this.s.sound || !this.ctx || !cues[k]) return
-    const buffer = await this.load('/src/audio/court.wav')
-    if (!buffer) return
-    const set = cues[k],
-      [offset, duration] = set[Math.floor(Math.random() * set.length)]
+  // Two short layers under the recorded hits. A sharp noise front and a low
+  // body scale with the swing, so a full smash is more than a louder tap.
+  synth() {
+    const rate = this.ctx.sampleRate
+    const make = (seconds, fn) => {
+      const buffer = this.ctx.createBuffer(1, Math.ceil(rate * seconds), rate),
+        data = buffer.getChannelData(0)
+      for (let i = 0; i < data.length; i++) data[i] = fn(i / rate, i)
+      return buffer
+    }
+    let low = 0
+    this.crack = make(0.045, (t) => {
+      const white = Math.random() * 2 - 1
+      low += (white - low) * 0.32
+      return (white - low) * Math.exp(-t * 165) * 0.8
+    })
+    let phase = 0
+    this.body = make(0.15, (t) => {
+      phase += (2 * Math.PI * (58 + 118 * Math.exp(-t * 34))) / rate
+      return Math.sin(phase) * Math.exp(-t * 27) * Math.min(1, t * 900)
+    })
+  }
+  // Pan relative to where the head is facing, not to the court.
+  listen(p, q) {
+    const e = this.ear
+    e.x = p.x
+    e.z = p.z
+    e.rx = 1 - 2 * (q.y * q.y + q.z * q.z)
+    e.rz = 2 * (q.x * q.z - q.w * q.y)
+  }
+  play(buffer, volume, rate, at, offset, duration) {
     const src = this.ctx.createBufferSource(),
       gain = this.ctx.createGain()
     src.buffer = buffer
     src.playbackRate.value = rate
     gain.gain.value = volume
     src.connect(gain)
-    if (x && this.ctx.createStereoPanner) {
+    if (at && this.ctx.createStereoPanner) {
+      const e = this.ear,
+        dx = at.x - e.x,
+        dz = at.z - e.z
       const pan = this.ctx.createStereoPanner()
-      pan.pan.value = Math.max(-0.72, Math.min(0.72, x * 0.32))
+      pan.pan.value = Math.max(
+        -0.8,
+        Math.min(0.8, (0.9 * (dx * e.rx + dz * e.rz)) / Math.max(0.8, Math.hypot(dx, dz)))
+      )
       gain.connect(pan).connect(this.ctx.destination)
     } else gain.connect(this.ctx.destination)
     src.start(0, offset, duration)
+  }
+  // Synchronous on purpose. Awaiting even a finished load would start the
+  // sound only after the whole frame, physics and rendering included.
+  fx(k, volume = 1, rate = 1, at = null) {
+    const buffer = this.decoded.get(court)
+    if (!this.s.sound || !this.ctx || !cues[k] || !buffer) return
+    const set = cues[k],
+      [offset, duration] = set[Math.floor(Math.random() * set.length)]
+    this.play(buffer, volume, rate, at, offset, duration)
+  }
+  strike(kind, power, grade, pitch, at, near = true) {
+    const level = near ? 1 : 0.6
+    this.fx(kind, level * (0.5 + 0.5 * power), pitch * (0.95 + 0.13 * power), at)
+    if (!this.s.sound || !this.body) return
+    if (grade === 0) return this.play(this.body, level * 0.3, 1.5, at, 0, 0.09)
+    this.play(this.body, level * (0.12 + 0.75 * power * power), 1.12 - 0.2 * power, at, 0, 0.15)
+    if (power > 0.35)
+      this.play(this.crack, level * (power - 0.25) * (grade === 2 ? 0.95 : 0.6), 1, at, 0, 0.045)
   }
   stop() {
     const prev = this.busy

@@ -7,7 +7,8 @@ import { makeRacket } from '../src/arms/racket.js'
 import { makeImpact } from '../src/impact.js'
 import { clamp } from '../src/flight.js'
 import { loadCast } from './actors.js'
-import { Match, defaultSettings, base } from './game.js'
+import { Match, defaultSettings, base, eyeLevel } from './game.js'
+import { makeTrail, liveStrings, vibration } from './feel.js'
 import { pose, anchor, transform, applyGrip, solveGrip, buttonMenu, shape, Swing } from './control.js'
 import { Sound } from './sound.js'
 import { names, tr, layout, html, change } from './menu.js'
@@ -86,12 +87,8 @@ function batchBird(head) {
   )
 }
 batchBird(bird.head)
-const air = new T.Line(
-  new T.BufferGeometry().setFromPoints(Array.from({ length: 13 }, () => new V())),
-  new T.LineBasicMaterial({ color: 0x86ffe5, transparent: true, opacity: 0.86 })
-)
-air.frustumCulled = false
-arena.add(air)
+const trail = makeTrail(arena),
+  strings = liveStrings(bat)
 const marker = new T.Mesh(
   new T.RingGeometry(0.138, 0.154, 36),
   new T.MeshBasicMaterial({
@@ -104,6 +101,9 @@ const marker = new T.Mesh(
   })
 )
 arena.add(marker)
+// A hairline ring closes on the fixed one over the last half second.
+const cue = new T.Mesh(new T.RingGeometry(0.146, 0.15, 40), marker.material.clone())
+arena.add(cue)
 const pad = marker.clone()
 pad.rotation.x = -Math.PI / 2
 arena.add(pad)
@@ -137,7 +137,9 @@ const prev = new V(),
   lastFrames = []
 let footstep = 0,
   noticeTimer,
-  swishAt = 0
+  swishAt = 0,
+  impactAt = -1,
+  best = false
 function status(msg = '') {
   clearTimeout(noticeTimer)
   $('status').textContent = msg
@@ -153,28 +155,49 @@ function pulse(strength, duration, i = s.hand) {
       ?.playEffect?.('dual-rumble', { duration, strongMagnitude: strength, weakMagnitude: strength })
       ?.catch(() => {})
 }
+function thump(o) {
+  let wait = 0
+  for (const [strength, ms] of vibration(o)) {
+    if (wait) setTimeout(() => xrActive && !ui.page && pulse(strength, ms), wait)
+    else pulse(strength, ms)
+    wait += ms + 3
+  }
+}
 function event(type, a, b, edge) {
   if (type === 'voice') sound.say(a, b)
   if (type === 'point') {
-    sound.fx(game.message === 'netFault' ? 'cord' : 'land', 0.63, 1, game.ball.x)
+    sound.fx(game.message === 'netFault' ? 'cord' : 'land', 0.63, 1, game.ball)
     save()
     sound.fx(a ? 'gasp' : 'cheer', 0.43)
     if (b) show('over')
   }
+  if (type === 'contact') {
+    // First on the timeline: the hand and the ear. The flight is solved after.
+    const o = b
+    thump(o)
+    sound.strike(o.kind, o.power, o.grade, 1 + (s.tension - 24) * 0.017 - o.edge * 0.12, game.ball)
+    strings.strike(o, swing.velocity, grip.q)
+    aim.swung = impactAt = elapsed
+    return
+  }
   if (type !== 'impact') return
   const me = a === -1,
+    at = b.at(0),
     hard = b.kind === 'smash',
-    power = clamp(b.speed / 39, 0.28, 1)
-  sound.fx(
-    b.kind,
-    me ? 0.87 : 0.54,
-    (me ? 1 + (s.tension - 24) * 0.017 - edge * 0.12 : 1) + power * 0.09,
-    b.at(0).x
-  )
-  burst.fire(b.at(0), hard ? 3 : me ? 2 : 0, hard ? 1 : power, me ? 0.48 : 1.24)
-  if (me) {
-    aim.swung = elapsed
-    pulse(clamp(0.24 + power * 0.53 + (hard ? 0.25 : 0) - edge * 0.18), hard ? 83 : 34 + power * 22)
+    power = clamp((b.speed - 10) / 65, 0.16, 1)
+  impactAt = elapsed
+  best = false
+  if (!me || b.kind === 'serve') {
+    sound.strike(b.kind, power, 1, 1, at, me)
+    if (me) pulse(0.42, 26)
+  }
+  burst.fire(at, hard ? 3 : me ? 2 : 0, hard ? 0.55 + 0.45 * power : power, me ? 0.48 : 1.24)
+  const runner = game.actors[a]
+  if (runner && Math.hypot(runner.vx, runner.vz) > 2.4) sound.fx('brake', 0.16, 1, runner)
+  if (game.count && game.count % 10 === 0) sound.fx('cheer', 0.2)
+  if (me && b.kind !== 'serve' && b.speed * 3.6 > (s.record || 0)) {
+    best = (s.record || 0) > 0
+    s.record = Math.round(b.speed * 3.6)
   }
 }
 function resize() {
@@ -384,6 +407,7 @@ xr.addEventListener('sessionend', () => {
   sessionSpace?.removeEventListener('reset', recenter)
   sessionSpace = null
   xrActive = false
+  game.eye = eyeLevel
   heldGrip = null
   swing.valid = false
   panel.hide()
@@ -393,7 +417,7 @@ xr.addEventListener('sessionend', () => {
   resize()
   show(active ? (game.phase === 'over' ? 'over' : 'pause') : 'lobby')
 })
-function input(frame, dt) {
+function input(frame, dt, rawDT) {
   if (!frame || !sessionSpace) return
   const viewer = frame.getViewerPose(sessionSpace)
   if (!viewer) {
@@ -403,9 +427,13 @@ function input(frame, dt) {
   if (needAnchor && anchor(rig, viewer.transform)) {
     needAnchor = false
     transform(head, viewer.transform, rig)
+    game.eye = clamp(head.p.y, 1.02, 1.92)
     show(ui.page || 'pause', '', true)
   }
   transform(head, viewer.transform, rig)
+  // Standing, seated or short: shots arrive relative to the current eye level.
+  // Slow enough that a crouch during a rally does not move the target.
+  game.eye += (clamp(head.p.y, 1.02, 1.92) - game.eye) * Math.min(1, dt * 0.7)
   let menu = false
   for (const h of hands) {
     h.tracked = false
@@ -450,7 +478,9 @@ function input(frame, dt) {
         pulse(0.22, 24, i)
         action(pick.key, pick.d)
       } else if (!ui.page && h.tracked) {
-        if (i === s.hand) game.serve()
+        // The racket face aims a trigger serve. Point it at the floor to drop it short.
+        if (i === s.hand)
+          game.serve({ speed: swing.normal.y < -0.55 ? 1.5 : 5.5, nx: swing.normal.x, ny: 0 })
         else game.release(h.pose.p)
       }
     }
@@ -469,10 +499,10 @@ function input(frame, dt) {
     grip.q.copy(heldGrip.q)
   }
   if (hand.tracked && !ui.page) {
-    swing.sync(grip, s, dt)
+    swing.sync(grip, s, rawDT)
     const speed = swing.velocity.length()
     if (speed > 3.7 && elapsed > swishAt) {
-      sound.fx('swipe', Math.min(0.48, speed * 0.045), 0.87 + speed * 0.038)
+      sound.fx('swipe', Math.min(0.62, 0.1 + speed * 0.027), Math.min(1.5, 0.85 + speed * 0.026))
       swishAt = elapsed + 0.31
     }
   }
@@ -509,7 +539,7 @@ function desktop(dt) {
     game.ball.z > base - 1.28 &&
     game.ball.z < base + 0.09
   ) {
-    const power = aim.kind === 'smash' ? 10 : aim.kind === 'drop' ? 1.6 : 5
+    const power = aim.kind === 'smash' ? 17 : aim.kind === 'drop' ? 1.6 : 8
     if (
       game.swing({
         nx: (aim.x - 0.5) * 1.96,
@@ -530,7 +560,10 @@ function hud() {
   const score = drill
     ? t('returns') + ' ' + g.hits + '   ' + t('feeds') + ' ' + g.score[1]
     : t(g.mode === 1 ? 'pair' : 'single') + '   ' + g.score.join('  –  ') + '   / ' + g.goal
-  const stat = g.last ? t(g.last) + '  ' + Math.round(g.speed) + ' km/h' : ''
+  const mark = best ? 'newBest' : g.grade === 2 ? 'clean' : g.grade === 0 ? 'edge' : ''
+  const stat = g.last
+    ? t(g.last) + '  ' + Math.round(g.speed) + ' km/h' + (mark ? '  ·  ' + t(mark) : '')
+    : ''
   const sub = voice ? t(names[voice.i]) + '   ' + voice.text[s.lang] : ''
   let hint = ''
   if (g.phase === 'ready')
@@ -543,7 +576,8 @@ function hud() {
     hint = t(g.message) + '  ·  ' + (drill ? t('rally') + ' ' + g.count : t(g.winner ? 'lost' : 'point'))
   if (g.phase === 'flight' && g.incoming) {
     if (g.partnerBall) hint = t('ally')
-    else if (s.guide && g.ball.z > base - 1.96) hint = t('swing')
+    else if (g.flight.chance) hint = t('chance')
+    else if (s.guide && g.flight.guide && g.ball.z > base - 1.96) hint = t('swing')
   }
   if (xrActive) panel.status(score, hint || stat, sub)
   else
@@ -571,28 +605,35 @@ function render(dt) {
     shape(bat, s)
     bat.position.copy(grip.p)
     bat.quaternion.copy(grip.q)
+    strings.draw(dt)
 
     const g = game,
       b = g.ball
     bird.obj.visible = active && !ui.page
-    air.visible = bird.obj.visible && g.phase === 'flight'
-    if (air.visible) {
+    const moving = g.phase === 'flight' || g.phase === 'point'
+    if (moving && Math.hypot(b.vx, b.vy, b.vz) > 0.35) {
       direction.set(-b.vx, -b.vy, -b.vz).normalize()
       bird.obj.quaternion.setFromUnitVectors(up, direction)
-      bird.head.rotation.y = elapsed * 47
-      const attr = air.geometry.attributes.position
-      for (let i = 0; i < 13; i++) {
-        const p = g.flight.at(g.t - 0.003 * i)
-        attr.setXYZ(i, p.x, p.y, p.z)
-      }
-      attr.needsUpdate = true
-    } else bird.obj.quaternion.identity()
+      if (g.phase === 'flight') bird.head.rotation.y = elapsed * 47
+    } else if (!moving) bird.obj.quaternion.identity()
+    const far = 1.15 + clamp((base - b.z - 1) / 7) * 1.85
     bird.obj.position.copy(b)
-    bird.obj.scale.setScalar(1.15 + clamp((base - b.z - 1) / 7) * 1.85)
-    marker.visible = active && !ui.page && !!s.guide && g.phase === 'flight' && g.incoming && !g.partnerBall
+    bird.obj.scale.setScalar(far)
+    if (bird.obj.visible) trail.draw(g, xrActive ? head.p : camera.position, far)
+    else trail.mesh.visible = false
+    // No ring on a ball that is going out. Reading it is part of the rally.
+    const target = g.phase === 'flight' && g.incoming && !g.partnerBall && g.flight.guide
+    marker.visible = active && !ui.page && !!s.guide && !!target
+    cue.visible = false
     if (marker.visible) {
-      const q = g.flight.guide || b
-      marker.position.set(q.x, q.y, q.z)
+      const wait = (target.t - g.t) / g.rate
+      marker.position.set(target.x, target.y, target.z)
+      cue.visible = wait > 0 && wait < 0.55
+      cue.position.copy(marker.position)
+      cue.scale.setScalar(1 + Math.max(0, wait) * 1.5)
+      marker.material.color.setHex(g.flight.chance ? 0xffcf5a : 0x68ffcf)
+      cue.material.color.copy(marker.material.color)
+      cue.material.opacity = 0.85 * clamp((0.55 - wait) * 4)
       marker.material.opacity = clamp((base - b.z - 0.45) * 0.65, 0.18, 0.72)
     }
     pad.visible = marker.visible
@@ -622,7 +663,8 @@ function render(dt) {
         } else athlete.draw(a, g, i, elapsed, dt, sound.mouth(a.id), false, xrActive)
         athlete.shown = a
       })
-      if (!ui.page) hud()
+      // Repainting the board uploads a texture. Keep it off the contact frame.
+      if (!ui.page && elapsed - impactAt > 0.03) hud()
     }
     burst.draw(dt, camera)
   }
@@ -638,14 +680,17 @@ function frame(ms, xrf) {
     lastFrames.push(rawDT * 1000)
     if (lastFrames.length > 240) lastFrames.shift()
   }
-  if (xrActive) input(xrf, dt)
+  if (xrActive) input(xrf, dt, rawDT)
   else desktop(dt)
   if (!ui.page && active) {
     if (xrActive && cadence.sample(ms)) xr.setFoveation(cadence.pressure ? 0.9 : 0.65)
     prev.copy(game.ball)
+    sound.listen(head.p, head.q)
     const flight = game.flight,
       phase = game.phase
     game.tick(dt)
+    if (game.incoming && !game.partnerBall && flight === game.flight && game.last === 'smash')
+      if (prev.z < base - 0.2 && game.ball.z >= base - 0.2) sound.fx('pass', 0.55, 1, game.ball)
     if (xrActive && swing.valid && flight === game.flight && phase === game.phase) swing.sweep(game, prev, dt)
     if (game.actors.some((a) => Math.hypot(a.vx, a.vz) > 2.6) && elapsed > footstep) {
       sound.fx('foot', 0.23)
@@ -739,11 +784,14 @@ async function boot() {
       show,
       hands,
       swing,
+      strings,
+      trail,
       lastFrames,
       freeze: (v) => {
         frozen = v
       },
       step: (dt) => {
+        elapsed += dt
         game.tick(dt)
         render(dt)
       },

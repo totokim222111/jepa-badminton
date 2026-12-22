@@ -20,7 +20,14 @@ function surface(scene, w, h, width) {
 export function spatial(scene, s) {
   const panel = surface(scene, 1024, 1024, 1.48),
     board = surface(scene, 1024, 256, 4.75)
-  board.m.position.set(0, 3.12, -1.44)
+  // Beside the court, away from the racket hand and above the partner's head.
+  // Over the net it covered four in ten incoming shots.
+  board.m.scale.setScalar(0.7)
+  function placeBoard() {
+    const side = s.hand ? 1 : -1
+    board.m.position.set(4.1 * side, 2.75, -2.2)
+    board.m.rotation.y = -0.5 * side
+  }
   const ray = new T.Raycaster(),
     vec = new T.Vector3()
   const cursors = [0, 1].map(() => {
@@ -116,6 +123,7 @@ export function spatial(scene, s) {
     info = ui.data
     panel.m.visible = !!page
     board.m.visible = !page
+    if (!page) placeBoard()
     panel.m.scale.setScalar(page === 'calibrate' ? 0.58 : 1)
     if (page) {
       if (placeAgain) place(head)

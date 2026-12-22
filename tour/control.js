@@ -78,18 +78,28 @@ export function shape(bat, s) {
   bat.children[2].position.y = 456 * length
   bat.children[2].scale.set(size, size, 1)
 }
+// Track the whole frame, not just the string bed. Between two samples the
+// hand moves in a line while the racket turns about it, so the head follows
+// an arc. Testing that arc keeps a full swing solid when a frame is late.
+const topSpeed = 45
 export class Swing {
   constructor() {
     this.head = new V()
     this.old = new V()
     this.velocity = new V()
     this.normal = new V()
+    this.p = new V()
+    this.from = new V()
+    this.q = new Q()
     this.rot = new Q()
     this.local = new V()
     this.b = new V()
     this.valid = false
     this.age = 0
+    this.peak = 0
   }
+  // dt is real elapsed time. The game clock may be clamped after a hitch,
+  // but the hand has kept moving, and its speed must not be overstated.
   sync(grip, s, dt) {
     if (this.length !== s.length || this.size !== s.size) {
       this.length = s.length
@@ -98,19 +108,28 @@ export class Swing {
       this.valid = false
     }
     this.old.copy(this.head)
+    this.from.copy(this.p)
+    this.rot.copy(this.q)
+    this.p.copy(grip.p)
+    this.q.copy(grip.q)
     this.head.set(0, this.dims.head, 0).applyQuaternion(grip.q).add(grip.p)
     this.normal.set(0, 0, -1).applyQuaternion(grip.q)
     if (this.normal.z > 0) this.normal.negate()
-    if (!this.valid || dt > 0.08 || this.old.distanceTo(this.head) > 0.72) {
+    const moved = this.old.distanceTo(this.head)
+    if (!this.valid || dt > 0.13 || moved > Math.max(0.72, topSpeed * 1.15 * dt)) {
       this.velocity.set(0, 0, 0)
+      this.peak = 0
       this.old.copy(this.head)
-      this.rot.copy(grip.q)
+      this.from.copy(this.p)
+      this.rot.copy(this.q)
       this.valid = true
-    } else
-      this.velocity
-        .lerp(axis.subVectors(this.head, this.old).multiplyScalar(1 / Math.max(0.004, dt)), 0.72)
-        .clampLength(0, 20)
-    this.q = grip.q
+      return
+    }
+    const step = Math.max(0.004, dt)
+    this.velocity.lerp(axis.subVectors(this.head, this.old).multiplyScalar(1 / step), 0.72).clampLength(0, topSpeed)
+    // The hand often slows a frame before the strings meet the shuttle.
+    // Remember the last few hundredths of a second of the swing.
+    this.peak = Math.max(Math.min(moved / step, topSpeed), this.peak * Math.exp(-dt * 13))
   }
   sweep(game, prev, dt) {
     const s = game.s,
@@ -121,33 +140,57 @@ export class Swing {
       this.age %= 1 / 36
       game.observe(this.head, this.normal)
     }
-    const speed = this.velocity.length(),
+    const speed = Math.max(this.velocity.length(), this.peak * 0.96),
       n = this.normal
-    let off = Infinity
     if (
-      speed > 0.45 &&
-      this.velocity.z < 0.45 &&
-      ((game.phase === 'flight' && game.incoming && !game.partnerBall) ||
+      speed <= 0.45 ||
+      this.velocity.z >= 0.45 ||
+      !(
+        (game.phase === 'flight' && game.incoming && !game.partnerBall) ||
         game.phase === 'toss' ||
-        (game.phase === 'ready' && !game.auto))
-    ) {
-      const assist = [0.092, 0.044, 0.009][s.space]
-      const steps = Math.min(
-        36,
-        1 + Math.ceil((this.old.distanceTo(this.head) + this.b.copy(prev).distanceTo(b)) / 0.024)
+        (game.phase === 'ready' && !game.auto)
       )
-      for (let i = 0; i <= steps; i++) {
-        const t = i / steps
-        this.local.lerpVectors(prev, b, t).sub(this.b.lerpVectors(this.old, this.head, t))
-        this.local.applyQuaternion(temp.slerpQuaternions(this.rot, this.q, t).invert())
-        const { x, y, z } = this.local
-        if (Math.abs(z) < 0.04 + assist)
-          off = Math.min(off, Math.hypot(x / (g.rx + 0.021 + assist), y / (g.ry + 0.021 + assist)))
+    )
+      return false
+    const assist = [0.092, 0.044, 0.009][s.space]
+    const steps = Math.min(
+      48,
+      1 + Math.ceil((this.old.distanceTo(this.head) + this.b.copy(prev).distanceTo(b)) / 0.024)
+    )
+    let off = Infinity,
+      when = 1,
+      lx = 0,
+      ly = 0
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps
+      this.local
+        .lerpVectors(prev, b, t)
+        .sub(this.b.lerpVectors(this.from, this.p, t))
+        .applyQuaternion(temp.slerpQuaternions(this.rot, this.q, t).invert())
+      const x = this.local.x,
+        y = this.local.y - g.head
+      if (Math.abs(this.local.z) >= 0.04 + assist) continue
+      const e = Math.hypot(x / (g.rx + 0.021 + assist), y / (g.ry + 0.021 + assist))
+      if (e < off) {
+        off = e
+        when = t
+        lx = x
+        ly = y
       }
     }
-    this.rot.copy(this.q)
-    if (off <= 1)
-      return game.swing({ speed, nx: n.x, ny: n.y, vx: this.velocity.x, vy: this.velocity.y, off })
-    return false
+    if (off > 1) return false
+    // Start the outgoing flight where and when the strings met the cork.
+    this.b.lerpVectors(prev, b, when)
+    return game.swing({
+      speed,
+      nx: n.x,
+      ny: n.y,
+      vx: this.velocity.x,
+      vy: this.velocity.y,
+      off,
+      at: { x: this.b.x, y: this.b.y, z: this.b.z },
+      rest: (1 - when) * dt,
+      spot: [clamp(lx / g.rx, -0.86, 0.86), clamp(ly / g.ry, -0.86, 0.86)],
+    })
   }
 }

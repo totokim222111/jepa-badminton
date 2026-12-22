@@ -211,14 +211,20 @@ try {
       const ctrl = device.controllers[hand ? 'left' : 'right']
       ctrl.quaternion.set(0, 0, 0, 1)
       const session = h.renderer.xr.getSession()
-      let attempts = 0
-      function track() {
+      let attempts = 0,
+        last = 0
+      // Move the hand by elapsed time. A busy PC renders fewer frames, and a
+      // fixed distance per frame would turn the same swing into a slow push.
+      function track(ms) {
+        const frames = Math.max(1, Math.min(8, (ms - last) / (1000 / 72)))
+        last = ms
         if (h.ui.page || h.s.hand !== hand || h.game.hits || ++attempts > 850) return
         const g = h.game,
           b = g.ball,
           c = h.swing.head
         if (g.phase === 'flight') {
-          const move = (d) => Math.max(-0.065, Math.min(0.065, d))
+          const cap = 0.065 * frames,
+            move = (d) => Math.max(-cap, Math.min(cap, d))
           const guide = g.flight.guide
           if (guide) {
             ctrl.position.x += move(guide.x - c.x)
@@ -232,7 +238,7 @@ try {
       }
       session.requestAnimationFrame(track)
     }, hand)
-    await p.waitForFunction(() => __qaHook.game.hits > 0, null, { timeout: 15000 }).catch(() => {})
+    await p.waitForFunction(() => __qaHook.game.hits > 0, null, { timeout: 40000 }).catch(() => {})
     report.swings.push(
       await p.evaluate(() => {
         const h = __qaHook

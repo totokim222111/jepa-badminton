@@ -1,6 +1,7 @@
-import { fly, clamp, mix } from '../src/flight.js'
+import { clamp, mix } from '../src/flight.js'
 import { won } from '../src/rules.js'
 import { StrokeJEPA } from './stroke-model.js'
+import { strike, arc, deliver, stray, settle, endRally, cork, launchSpeed, swingPower } from './shuttle.js'
 
 export const cast = ['chatjip', 'gemhwang', 'claude']
 export const base = 4.55
@@ -68,73 +69,52 @@ export function spec(s, speed) {
     head: (0.456 * s.length) / 67.5,
   }
 }
-export function shot(s, stroke, hit, random) {
+// Heights scale with the player's eyes, so a seated or a short player gets
+// the same shots as somebody of average height.
+export const eyeLevel = 1.62
+export function shot(s, stroke, hit, random, eye = eyeLevel) {
   const { speed, nx, ny, vx, vy } = stroke,
     gear = spec(s, speed)
   const edge = clamp((stroke.off - gear.sweet) * 2.3)
-  const power = clamp((0.18 + speed * 0.098) * gear.power * (1 - 0.32 * edge), 0.08, 1)
+  const effort = speed * gear.power * (1 - 0.32 * edge)
+  const power = clamp(swingPower(effort), 0.08, 1)
   const kind =
-    hit.y >= 1.68 && speed > 4.5 && vy < 1.9 && ny < 0.31
+    hit.y >= Math.max(1.42, 1.04 * eye) && speed > 4.5 && vy < 1.9 && ny < 0.31
       ? 'smash'
       : speed < 2.65
         ? 'drop'
         : ny > 0.19 || vy > 2.1
           ? 'clear'
-          : hit.y < 1.12
+          : hit.y < 0.69 * eye
             ? 'lift'
             : 'drive'
   const span = s.mode === 1 ? 3.05 : 2.59
-  // A light frame helps place fast, low returns. A head-heavy frame
-  // carries additional depth even after the normalized power reaches 1.
   const quick = kind === 'drive' || kind === 'lift'
   const handling = quick ? 1 + 0.14 * (s.balance - 1) + 0.08 * (s.weight - 1) : 1
   const scatter = (0.07 + 0.58 * edge) / (gear.control * handling)
   const x = clamp(nx * 2.5 + vx * 0.19, -span + 0.09, span - 0.09) + (random() - 0.5) * scatter * 2
-  const d =
-    kind === 'drop'
-      ? 1.15 + power * 2
-      : kind === 'clear' || kind === 'lift'
-        ? 4.4 + 2.05 * power
-        : clamp(3.6 + ny * 2.4 + speed * 0.22 + vy * 0.23, 2.3, 6.01) +
-          clamp((gear.power - 1) * (quick ? 1.4 : 3.2), -0.65, 0.49)
-  return { kind, power, target: { x, z: -d + (random() - 0.5) * scatter * 2 }, edge, gear }
-}
-// Resolve AI feeds against the same drag solver used for the actual flight.
-// The headset is never translated to chase a shot.
-export function feed(from, x, y, kind, power, depth = base - 0.72) {
-  const lob = kind === 'clear' || kind === 'lift'
-  // A lob drops several metres per metre of travel. Use the local slope
-  // from two flights to converge on a playable height at the contact plane.
-  let z = clamp(depth + (lob ? 0.35 : 1.64), 2.3, 6.54),
-    f,
-    lastZ,
-    lastY
-  let best,
-    err = Infinity
-  for (let i = 0; i < 4; i++) {
-    const endX = from.x + ((x - from.x) * (z - from.z)) / (depth - from.z)
-    f = fly(from, { x: clamp(endX, -2.89, 2.89), z }, kind, power)
-    if (f.net) break
-    const j = f.frames.findIndex((q) => q.z >= depth)
-    if (j < 1) break
-    const a = f.frames[j - 1],
-      b = f.frames[j]
-    f.guide = f.at(mix(a.t, b.t, (depth - a.z) / (b.z - a.z)))
-    const h = f.guide.y,
-      delta = y - h
-    if (Math.abs(delta) < err) {
-      err = Math.abs(delta)
-      best = f
-    }
-    if (err < 0.035) break
-    const slope =
-      lastZ === undefined ? (lob ? 5 : 0.52) : clamp((h - lastY) / (z - lastZ), lob ? 2 : 0.24, lob ? 9 : 1.6)
-    lastZ = z
-    lastY = h
-    z = clamp(z + delta / slope, depth + 0.14, 6.58)
-    if (Math.abs(z - lastZ) < 0.003) break
+  const deep = kind === 'clear' || kind === 'lift'
+  // Flat shots land where their speed takes them. A lob has a chosen depth.
+  const d = deep ? 4.5 + 1.95 * power + (random() - 0.5) * scatter * 2 : 5
+  return {
+    kind,
+    power,
+    launch: launchSpeed[kind]?.(effort) ?? 0,
+    loft: deep ? (kind === 'lift' ? 1.75 : 1.5) - 0.5 * power : 0,
+    gap: (kind === 'smash' ? 0.07 : 0.11) - 0.3 * edge,
+    target: { x, z: -d },
+    edge,
+    grade: edge > 0.02 ? 0 : stroke.off < gear.sweet * 0.55 ? 2 : 1,
+    gear,
   }
-  return best || f
+}
+export function hitShuttle(from, o) {
+  return o.loft
+    ? arc(from, o.target, cork, o.kind, o.loft)
+    : strike(from, o.target, o.kind, o.launch, o.gap)
+}
+export function feed(from, x, y, kind, power, depth = base - 0.72, span) {
+  return deliver(from, x, y, kind, kind === 'smash' ? 28 + 40 * power : 20 + 17 * power, depth, span)
 }
 export function adapt(skill, win, count) {
   return clamp(skill + (win ? 0.048 : -0.072) + (count >= 7 ? 0.014 : count <= 1 ? -0.018 : 0), 0.04, 0.97)
@@ -154,6 +134,7 @@ export class Match {
     this.phase = 'idle'
     this.ball = { x: 0, y: 1, z: base - 0.62 }
     this.actors = []
+    this.eye = eyeLevel
   }
   start() {
     const s = this.s
@@ -164,6 +145,8 @@ export class Match {
     this.best = 0
     this.top = 0
     this.hits = 0
+    this.clean = 0
+    this.grade = -1
     this.server = 0
     this.clock = 0
     this.winner = -1
@@ -187,8 +170,11 @@ export class Match {
   get sign() {
     return this.s.hand ? -1 : 1
   }
+  // The pace setting buys time to read an incoming shuttle. Your own shot
+  // leaves at close to full speed at every setting.
   get rate() {
-    return [0.73, 0.88, 1][this.s.pace]
+    const r = [0.73, 0.88, 1][this.s.pace]
+    return this.phase === 'flight' && !this.incoming ? Math.min(1, r + 0.14) : r
   }
   ready() {
     this.phase = 'ready'
@@ -228,9 +214,12 @@ export class Match {
   }
   serve(stroke) {
     if (this.phase !== 'ready' || this.auto) return false
+    const { speed = 5, nx = 0, ny = 0 } = stroke || {}
     const cross = this.score[0] % 2 ? 1 : -1
-    const x = cross * (0.68 + clamp(Math.abs(stroke?.nx || 0)) * 1.55)
-    const f = fly(this.ball, { x, z: stroke?.speed < 2.5 ? -2.76 : -5.55 }, 'serve', 0.58)
+    const x = cross * (0.68 + clamp(Math.abs(nx)) * 1.55)
+    // A soft touch drops just past the service line. An open face goes high.
+    const z = -2.55 - 3.35 * clamp((speed - 1.4) / 6.5)
+    const f = arc(this.ball, { x, z }, cork, 'serve', ny > 0.24 && speed > 2.6 ? 1.15 : 0.4)
     this.launch(f, -1)
     return true
   }
@@ -259,12 +248,21 @@ export class Match {
       this.t >= this.flight.end
     )
       return false
-    const o = shot(this.s, stroke, this.ball, this.rand)
-    const f = fly(this.ball, o.target, o.kind, o.power, o.edge * 0.28, 18 + o.power * 63)
+    const from = stroke.at ? { ...this.ball, ...stroke.at } : this.ball
+    const o = shot(this.s, stroke, from, this.rand, this.eye)
+    // Sound and vibration go out before the flight is solved.
+    o.spot = stroke.spot
+    this.emit('contact', -1, o)
+    this.ball = from
+    const f = hitShuttle(from, o)
     this.nextSwing = this.clock + o.gear.recovery
     this.hits++
+    if (o.grade === 2) this.clean++
+    this.grade = o.grade
     this.top = Math.max(this.top, f.speed * 3.6)
     this.launch(f, -1, o.edge)
+    // Spend what is left of this frame in the new flight.
+    if (stroke.rest) this.ball = f.at((this.t = Math.min(stroke.rest * this.rate, f.end * 0.4)))
     return true
   }
   observe(h, n) {
@@ -293,10 +291,11 @@ export class Match {
     this.count++
     this.best = Math.max(this.best, this.count)
     this.incoming = index === 0 || index === 1
-    this.partnerBall = this.incoming && this.mode === 1 && f.target.x * this.sign < -0.96
+    this.partnerBall = this.incoming && this.mode === 1 && (f.guide || f.target).x * this.sign < -0.96
     this.last = f.kind
     this.speed = f.speed * 3.6
     if (index >= 0) {
+      this.grade = -1
       const a = this.actors[index]
       if (!a.hit || a.hit.at !== this.clock) a.hit = { p: this.ball, at: this.clock, motion: 'serve' }
       a.hit.kind = f.kind
@@ -360,49 +359,64 @@ export class Match {
     }
     if (partner && this.plan) this.emit('voice', this.actors[2].id, 'mine')
   }
-  returnBall(i, serve = false) {
+  // Choose and solve an AI shot. Called ahead of contact so that the frame
+  // on which the racket meets the shuttle has no search left to do.
+  compose(i, from, serve = false, weak = false) {
     const a = this.actors[i],
       style = styles[a.id],
       skill = this.skill,
-      r = this.rand
+      r = this.rand,
+      eye = this.eye
     if (i === 2) {
-      const kind = serve ? 'serve' : this.ball.y > 1.7 && r() < style.smash ? 'smash' : 'clear'
-      this.launch(fly(this.ball, { x: (r() - 0.5) * 4, z: -3.2 - r() * 2.5 }, kind, 0.67), i)
-      return
+      const x = (r() - 0.5) * 4
+      return !serve && from.y > 1.7 && r() < style.smash
+        ? strike(from, { x, z: -4.6 }, 'smash', 57 * style.power, 0.1)
+        : arc(from, { x, z: -4.4 - r() * 1.6 }, cork, serve ? 'serve' : 'clear', serve ? 0.42 : 1.15)
     }
     const drill = this.mode === 2
-    const teammate = !drill && this.mode === 1 && !serve && r() < 0.33
-    const span = [0.34, 0.62, 0.91][this.s.space] * (0.62 + 0.38 * skill)
+    const teammate = !drill && !weak && this.mode === 1 && !serve && r() < 0.33
+    const span = [0.34, 0.62, 0.91][this.s.space] * (0.62 + 0.38 * skill) * (weak ? 0.5 : 1)
     const x = teammate ? -this.sign * (1.53 + r() * 0.53) : (r() * 2 - 1) * span + 0.1 * this.sign
-    const high = this.ball.y > 1.74
+    const high = from.y > 1.74
     const smash = high && r() < style.smash * (0.44 + 0.56 * skill)
     const drillType = this.s.drill || [2, 1, 3][(this.score[1] + this.count) % 3]
     const kind = drill
       ? ['', 'lift', 'drive', 'smash'][drillType]
       : serve
         ? 'serve'
-        : smash
-          ? 'smash'
-          : r() < style.drop
-            ? 'drop'
-            : r() < 0.48
-              ? 'clear'
-              : 'drive'
-    const y =
-      kind === 'lift'
-        ? 1.98
-        : kind === 'smash'
-          ? 1.03
-          : kind === 'clear'
-            ? 1.88
-            : kind === 'drop'
-              ? 1.08
-              : 1.36
+        : weak
+          ? 'lift'
+          : smash
+            ? 'smash'
+            : r() < style.drop
+              ? 'drop'
+              : r() < 0.48
+                ? 'clear'
+                : 'drive'
+    const y = eye * { lift: 1.3, smash: 0.65, clear: 1.24, drop: 0.7, serve: 0.9, drive: 0.85 }[kind]
     const power = clamp((0.28 + 0.68 * skill) * style.power)
-    const f = feed(this.ball, x, y, kind, power, teammate ? 2.69 : base - 0.72)
+    const f = feed(from, x, y, kind, power, teammate ? 2.69 : base - 0.72, this.mode === 1 ? 2.95 : 2.5)
+    f.teammate = teammate
+    f.chance = weak
+    return f
+  }
+  returnBall(i, serve = false, f = this.compose(i, this.ball, serve)) {
+    const a = this.actors[i]
     this.launch(f, i)
-    if (!teammate && !serve && r() < 0.39)
-      this.emit('voice', a.id, kind === 'smash' ? 'smash' : this.count > 6 ? 'rally' : 'effort')
+    if (i !== 2 && !f.teammate && !serve && this.rand() < 0.39)
+      this.emit('voice', a.id, f.kind === 'smash' ? 'smash' : this.count > 6 ? 'rally' : 'effort')
+  }
+  // How hard was this ball to reach? Distance, arrival speed and time all
+  // count. A stretched rival misses, errs or leaves a short ball to attack.
+  strain(p, err) {
+    const v = Math.hypot(p.p.vx, p.p.vy, p.p.vz),
+      time = p.p.t / this.rate
+    return (
+      (0.45 * clamp(err / p.reach) ** 2 +
+        0.62 * clamp((v - 7.5) / 9) +
+        0.42 * clamp((0.62 - time) / 0.38)) *
+      (1.34 - 0.62 * p.skill)
+    )
   }
   finish(team, reason) {
     this.phase = 'point'
@@ -410,6 +424,7 @@ export class Match {
     this.t = 0
     this.winner = team
     this.plan = null
+    if (this.flight) this.ball = endRally(this.ball, this.flight.net)
     if (this.mode === 2) {
       this.score[0] = this.hits
       this.score[1]++
@@ -486,6 +501,7 @@ export class Match {
       return
     }
     if (this.phase === 'point') {
+      this.ball = settle(this.ball, dt)
       if ((this.t += dt) > 1.65) this.ready()
       return
     }
@@ -499,20 +515,32 @@ export class Match {
     this.t += dt * this.rate
     this.ball = f.at(Math.min(this.t, f.end))
     const p = this.plan
+    if (p && !p.reply) p.reply = this.compose(p.i, p.p)
     if (p && this.t >= p.p.t) {
       const a = this.actors[p.i],
         err = Math.hypot(a.x - p.tx, a.z - p.tz)
       // Keep the chosen stroke going through impact, even on a miss.
       a.hit = { at: this.clock, p: p.p, motion: p.motion }
       this.plan = null
-      if (
-        err < p.reach &&
-        (!this.contactCheck || this.contactCheck(a, p.i, dt)) &&
-        (this.mode === 2 || p.i === 2 || this.rand() > 0.15 * (1 - p.skill) ** 2)
-      ) {
-        this.ball = p.p
-        this.returnBall(p.i)
-        return
+      if (err < p.reach && (!this.contactCheck || this.contactCheck(a, p.i, dt))) {
+        const load = this.mode === 2 || p.i === 2 ? 0 : this.strain(p, err)
+        const luck = this.rand(),
+          whiff = 0.5 * load * load,
+          error = whiff + 0.3 * load + 0.11 * (1 - p.skill) ** 1.5,
+          weak = error + 0.75 * load
+        if (!load || luck >= whiff) {
+          this.ball = p.p
+          this.returnBall(
+            p.i,
+            false,
+            !load || luck >= weak
+              ? p.reply
+              : luck < error
+                ? stray(p.p, p.reply.kind, this.mode === 1 ? 3.05 : 2.59, this.rand)
+                : this.compose(p.i, p.p, false, true)
+          )
+          return
+        }
       }
     }
     if (this.t >= f.end) {

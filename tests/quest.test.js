@@ -128,7 +128,8 @@ test('equipment changes impulse, recovery, precision and edge tolerance', () => 
   assert(output({ shaft: 1 }).power > output({ shaft: 0 }).power)
   assert(output({ tension: 30 }).edge > output({ tension: 22 }).edge)
   stroke.speed = 16
-  assert(output({ balance: 0 }).target.z < output({ balance: 2 }).target.z)
+  // The extra weight shows as launch speed. The flight decides the depth.
+  assert(output({ balance: 0 }).launch > output({ balance: 2 }).launch * 1.1)
   const returnError = (balance) => Math.abs(shot({ ...s, balance }, stroke, { y: 1.2 }, () => 0.9).target.x)
   assert(returnError(2) < returnError(0))
 })

@@ -65,6 +65,10 @@ export const terms = {
   feeds: '피드|Feeds',
   wait: '서비스 준비|Get ready',
   swing: '스윙하세요|Swing now',
+  chance: '찬스! 높은 타점에서 내려치세요|Chance! Hit it down from high up',
+  clean: '정타|Clean',
+  edge: '빗맞음|Off-centre',
+  newBest: '최고 기록|New best',
   unable: 'VR 기기를 연결한 뒤 다시 시도하세요.|Connect a VR headset and try again.',
   loading: '코트 준비 중…|Preparing court…',
   failed: '로딩 실패 · 다시 시도|Load failed · Retry',
@@ -197,6 +201,17 @@ export function layout(s, page, g, xr, supported, notice) {
   } else if (page === 'over') {
     note(g.score.join('  –  '))
     note(t('record') + '  ' + g.best + '     ' + t('fast') + '  ' + Math.round(g.top) + ' km/h')
+    if (g.hits)
+      note(
+        t('clean') +
+          '  ' +
+          Math.round((g.clean / g.hits) * 100) +
+          '%     ' +
+          t('newBest') +
+          '  ' +
+          Math.round(Math.max(s.record || 0, g.top)) +
+          ' km/h'
+      )
     action('again', 'lobby')
   } else {
     note('주변을 비우고 스트랩을 착용하세요.|Clear your play space and secure the straps.')
