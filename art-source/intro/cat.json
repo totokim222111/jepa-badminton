@@ -1,0 +1,10 @@
+{
+ "prompt": "Outdoor yard just beside a Japanese school gym at golden hour, seen from low on the grass. In the background the gym's tall double doors are wide open with warm light inside. A low old stone wall runs across the RIGHT half, and on top of it sits a small plump orange tabby cat with big jade green eyes, short tiger stripes, white muzzle, white chest, four white socks, one narrow crimson collar with a tiny golden bell, in three-quarter profile facing LEFT and up, ears pricked, pupils wide, bottom raised, ready to pounce. The sky fills the upper left and is completely empty. Long grass, a few dandelions, drifting petals. Exactly one cat, whole body and tail visible. No people, no ball, no shuttlecock. Widescreen 16:9, edge to edge, a single full-bleed still from an exquisitely drawn Japanese cel-animated sports feature film: precise dynamic linework, painterly background, honey sunset rim light, vivid contrast, strong silhouettes. No text, no caption, no logos, no panel borders.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "1536x864",
+  "quality": "high",
+  "n": 1,
+  "output_format": "png"
+ }
+}

@@ -67,7 +67,7 @@ export function spatial(scene, s) {
     c.textAlign = 'left'
     c.fillStyle = '#68f7dc'
     c.font = 'italic 48px Barlow, sans-serif'
-    c.fillText('AEROSTRIKE VR', 54, 65)
+    c.fillText('JEPA BADMINTON', 54, 65)
     c.textAlign = 'right'
     c.font = 'bold 42px sans-serif'
     c.fillStyle = 'white'

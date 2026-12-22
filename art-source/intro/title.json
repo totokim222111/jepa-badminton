@@ -1,0 +1,10 @@
+{
+ "prompt": "Full-bleed key art for an arcade sports game title screen, 16:9. Use image 1 as the exact guide for art style (thick ink outlines, halftone dots, saturated cobalt blue, signal yellow and red paint swooshes), for the identity of the three adult women and for the chiselled yellow-to-red gradient logo with white and navy outline. Change the sport to BADMINTON and make a new composition. RIGHT foreground: the silver-lavender bob woman lunges at the viewer, her badminton racket thrust forward so its large oval string bed is huge in the lower right. LEFT: the peach-blond twin-tail woman in the air in a jump smash, badminton racket raised high behind her head, wearing a white and teal sports polo, navy athletic shorts and dark sports leggings. CENTRE BACK: the long pink-haired woman with round glasses, calm smile, holding a badminton racket upright beside her face. A white feather shuttlecock with a cork tip streaks toward the viewer at bottom centre-right with white speed lines. A badminton net with a white top tape crosses behind the logo, green-blue court floor with white lines below. No table, no paddle, no ball. The logo is tilted upward to the right in the middle and reads exactly two lines: JEPA on the first line, BADMINTON on the second line, spelled correctly, no other writing anywhere. Clothing has no brand marks and no symbols. Keep the lowest central strip simple blue court, free of faces, for a start button.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "1536x864",
+  "quality": "high",
+  "n": 1,
+  "output_format": "png"
+ }
+}

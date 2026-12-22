@@ -5,3 +5,9 @@ play.html
 /index.html
 .wrangler/
 *.log
+art-source/**/*.png
+art-source/**/*.wav
+art-source/**/*.mp4
+art-source/**/*.drama3.json
+art-source/**/*.yaml
+art-source/**/*.lock

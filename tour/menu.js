@@ -258,10 +258,10 @@ export function html(ui, s, featured) {
     return
   }
   document.documentElement.lang = s.lang ? 'en' : 'ko'
-  document.title = t('AeroStrike VR · 배드민턴|AeroStrike VR · Badminton')
+  document.title = t('JEPA Badminton · VR 배드민턴|JEPA Badminton · VR')
   for (const b of document.querySelectorAll('nav button')) b.textContent = t(b.dataset.key)
   const title = main
-    ? '<h1>AERO<b>STRIKE</b></h1><div class="tabs">' +
+    ? '<h1>JEPA <b>BADMINTON</b></h1><div class="tabs">' +
       labels.mode.map((k, i) => button('mode:' + i, t(k), s.mode === i ? 'on' : '')).join('') +
       '</div>'
     : '<h2>' + data.title + '</h2>'

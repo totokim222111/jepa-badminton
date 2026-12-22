@@ -70,16 +70,16 @@ function court(cyber=false,small=false){
     logo(c,-1.15,-3.85,.48,'#dff9e9')
     c.transform(1,0,-.19,1,0,0)
     c.fillStyle='#def3eb';c.font='.64px Barlow, sans-serif'
-    c.scale(.01,.01);c.font='52px Barlow, sans-serif';if(cyber){c.fillStyle='#ff3ca6';c.fillText('CYBERSTRIKE',-172,-367)}else{c.fillText('AEROSTRIKE',-158,-367)};c.restore()
+    c.scale(.01,.01);c.font='52px Barlow, sans-serif';if(cyber){c.fillStyle='#ff3ca6';c.fillText('CYBERSTRIKE',-172,-367)}else{c.fillText(remix?'JEPA  BADMINTON':'AEROSTRIKE',-158,-367)};c.restore()
     c.save();if(sign===1)c.rotate(pi)
     c.fillStyle='#dcffefeb';c.textAlign='center'
-    c.scale(.01,.01);c.font='38px Barlow, sans-serif';if(cyber){c.fillStyle='#00f5ff';c.fillText('C Y B E R   M O D   /   M I T   R E M I X',0,-729)}else{c.fillText(small?'A E R O S T R I K E   /   V R':'S I N G L E S    /    O P E N     2 6',0,-729)};c.restore()
+    c.scale(.01,.01);c.font='38px Barlow, sans-serif';if(cyber){c.fillStyle='#00f5ff';c.fillText('C Y B E R   M O D   /   M I T   R E M I X',0,-729)}else{c.fillText(small?'J E P A   /   B A D M I N T O N':'S I N G L E S    /    O P E N     2 6',0,-729)};c.restore()
   }
  })
 }
 function barrier(){
  return paint(4096,256,(c,w,h)=>{
-  const names=['AEROSTRIKE','FLIGHT  21','OPEN  /  26','AEROSTRIKE','VELOCITY','FLIGHT  21','OPEN  /  26']
+  const names=remix?['JEPA','BADMINTON','OPEN  /  26','JEPA','VELOCITY','BADMINTON','OPEN  /  26']:['AEROSTRIKE','FLIGHT  21','OPEN  /  26','AEROSTRIKE','VELOCITY','FLIGHT  21','OPEN  /  26']
   for(let i=0;i<7;i++){
     c.save();c.translate(w*i/7,0)
     c.fillStyle=['#006b75','#182849','#1644a7','#102338','#006e68','#172a4a','#13409d'][i]
@@ -126,7 +126,10 @@ function lightMap(){
   f.addColorStop(.42,'#8eb2ff19');f.addColorStop(1,'#64b7ff00');c.fillStyle=f;c.fillRect(0,0,256,256)
  })
 }
+// The remix has its own name on the boards. The classic build keeps the original.
+let remix=false
 export function venue(world,tex,compact=false,tour=false){
+ remix=tour
  const scene=new T.Group();world.add(scene);scene.name='End change'
  tex.colorSpace=T.SRGBColorSpace
  tex.wrapS=T.RepeatWrapping

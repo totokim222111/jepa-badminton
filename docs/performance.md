@@ -41,4 +41,4 @@
 - `npm ci` 후 `npm test`로 관절 동작과 모든 복식 조합의 상세 단계, 측정 창, 일시 정지와 복원 조건을 검사합니다.
 - `node tools/sim-profile.mjs local`은 CPU 수치와 라켓 행렬을 `.cache/qa/`에 저장합니다. 이전 버전은 동일한 도구와 모델로 별도 폴더에서 실행합니다.
 - `npm start` 후 다른 터미널에서 `node tools/profile.mjs local`과 `node tools/profile.mjs slow http://127.0.0.1:8243/ pressure`를 실행합니다. Windows에서는 BrowserStation 격리 프리로드가 필요합니다. `npm run qa`는 양손 타격, 보정과 메뉴를 실제 프레임 루프에서 확인합니다.
-- 실기에서는 [배포판](https://aerostrike-remix.pages.dev/)의 복식 경기를 시작하고 긴 랠리 후 Y나 B를 누릅니다. 최근 최대 360개 XR 간격의 FPS, P95와 지연 횟수가 표시됩니다. 일시 정지 시간은 제외합니다. 경기 초반과 기기가 따뜻해진 뒤의 결과를 구분하고 파트너를 바꿔 확인합니다. 이 수치는 앱에 전달된 XR 프레임 기준이며 디스플레이 합성 결과를 직접 측정하지 않습니다.
+- 실기에서는 [배포판](https://jepa-badminton.pages.dev/)의 복식 경기를 시작하고 긴 랠리 후 Y나 B를 누릅니다. 최근 최대 360개 XR 간격의 FPS, P95와 지연 횟수가 표시됩니다. 일시 정지 시간은 제외합니다. 경기 초반과 기기가 따뜻해진 뒤의 결과를 구분하고 파트너를 바꿔 확인합니다. 이 수치는 앱에 전달된 XR 프레임 기준이며 디스플레이 합성 결과를 직접 측정하지 않습니다.

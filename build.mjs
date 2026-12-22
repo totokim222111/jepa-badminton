@@ -8,7 +8,7 @@ const extensions = ['png', 'jpg', 'webp', 'webm', 'mp4', 'wav', 'ogg', 'mp3', 'w
 const ASSET_EXT = new Set(extensions.map((e) => '.' + e));
 
 const css = (await readFile('src/ui.css', 'utf8')) + '\n' + (await readFile('src/mobile.css', 'utf8'));
-const notices = (await Promise.all(['licenses/Barlow.txt', 'licenses/three.txt', 'src/audio/CREDITS.md', 'src/rival/CREDITS.md'].map((p) => readFile(p, 'utf8')))).join('\n');
+const notices = (await Promise.all(['licenses/Barlow.txt', 'licenses/PressStart2P.txt', 'licenses/three.txt', 'src/audio/CREDITS.md', 'src/rival/CREDITS.md'].map((p) => readFile(p, 'utf8')))).join('\n');
 const toolbar = await readFile('src/remix-toolbar.html', 'utf8');
 
 const template = (await readFile('src/layout.html', 'utf8'))
@@ -49,12 +49,13 @@ if (test) {
   await build({entryPoints:['tour/main.js'],bundle:true,format:'iife',target:'es2021',minify:true,loader,define:{__TEST__:'false'},outdir:'dist',assetNames:'[dir]/[name]',outbase:'.',entryNames:'game'});
   await copyFile('tour/index.html','dist/index.html');
   await copyFile('tour/style.css','dist/style.css');
+  await copyFile('tour/start.woff2','dist/start.woff2');
   fs.cpSync('assets','dist/assets',{recursive:true});
   const { writeCourtLevels } = await import('./tools/court-lod.mjs');
   await writeCourtLevels('dist/assets/court');
   fs.cpSync('node_modules/three/examples/jsm/libs/basis','dist/basis',{recursive:true});
   await writeFile('dist/_headers','/*\n  Permissions-Policy: xr-spatial-tracking=(self)\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n');
-  await writeFile('dist/credits.txt',notices+'\nGame cast, AI character sheets final releases (Unlicense). Voice clips from JEPA Table Tennis and local Drama 3.\n');
+  await writeFile('dist/credits.txt','JEPA Badminton is a remix of AeroStrike v2 by yangwei251003 (MIT). https://github.com/yangwei251003/aerostrike-v2\n\n'+notices+'\nGame cast, AI character sheets final releases (Unlicense). Voice clips from JEPA Table Tennis and local Drama 3.\n');
   await copyFile('LICENSE', 'dist/LICENSE.txt');
   await copyFile('licenses/Apache-2.0.txt','dist/basis/LICENSE.txt');
   await copyFile('licenses/meshoptimizer.md','dist/meshoptimizer.txt');

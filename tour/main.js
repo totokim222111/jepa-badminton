@@ -14,6 +14,7 @@ import { Sound } from './sound.js'
 import { names, tr, layout, html, change } from './menu.js'
 import { Cadence } from './cadence.js'
 import { spatial } from './panel.js'
+import { titleScreen } from './title.js'
 
 const $ = (id) => document.getElementById(id)
 const s = structuredClone(defaultSettings),
@@ -833,6 +834,8 @@ async function boot() {
       flatHit,
     }
 }
+if (review && !params.has('title')) $('title').remove()
+else titleScreen({ english: s.lang === 1, quiet: () => !s.sound, done: () => ui.page && show(ui.page) })
 boot().catch((e) => {
   console.error(e)
   $('status').innerHTML = '<button>' + t('failed') + '</button>'

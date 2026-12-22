@@ -1,7 +1,7 @@
 {
-  "name": "aerostrike-remix",
+  "name": "jepa-badminton",
   "version": "2.5.0",
-  "description": "AeroStrike VR — Korean and English, tracked badminton, JEPA and AI doubles",
+  "description": "JEPA Badminton for WebXR. A remix of AeroStrike v2 with rivals that read the player",
   "scripts": {
     "test": "node --test",
     "build": "node build.mjs",

@@ -1,5 +1,5 @@
-# AeroStrike VR
-1. 기존 AeroStrike의 해 질 녘 체육관, 셔틀 마크, Barlow 기울임꼴을 유지한다.
+# JEPA Badminton
+1. 기존 AeroStrike의 해 질 녘 체육관, 셔틀 마크, Barlow 기울임꼴을 유지한다. 타이틀과 오프닝은 JEPA Table Tennis의 오락실 일러스트, PRESS START, 원색과 망점을 따른다. 원작 링크는 타이틀, README, 크레딧에 항상 둔다.
 2. 한국어로 바로 상대와 종목을 선택하며 영문도 같은 순서로 제공한다.
 3. 배경 #06121f, 옅은 글씨 #b8d0e1, 선택 #66f4d2, 시작 #ff4a39.
 4. balanced / tactile / flat-lines. 제목과 숫자에 Barlow, 본문에는 시스템 한글 글꼴을 쓴다.

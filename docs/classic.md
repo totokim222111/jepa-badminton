@@ -2,7 +2,7 @@
 
 Modified remix of [yangwei251003/aerostrike-v2](https://github.com/yangwei251003/aerostrike-v2) (MIT License + CC0 1.0 assets), demonstrating modular AI-assisted game extension with live runtime toggles.
 
-- **Live Demo (Cloudflare Pages)**: https://aerostrike-remix.pages.dev/classic/
+- **Live Demo (Cloudflare Pages)**: https://jepa-badminton.pages.dev/classic/
 - **YouTube Walkthrough**: https://www.youtube.com/watch?v=alMAY3hdTnI
 - **Upstream Source (MIT)**: https://github.com/yangwei251003/aerostrike-v2
 

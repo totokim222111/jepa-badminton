@@ -4,12 +4,22 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#06121f" />
-    <title>AeroStrike VR · 배드민턴</title>
+    <title>JEPA Badminton · VR 배드민턴</title>
     <link rel="icon" href="data:," />
+    <link rel="preload" href="/assets/title.webp" as="image" />
     <link rel="stylesheet" href="/style.css" />
     <link rel="preload" href="/src/title.ttf" as="font" type="font/ttf" crossorigin />
   </head>
   <body>
+    <div id="title">
+      <button id="start" aria-label="JEPA Badminton 게임 시작">
+        <img src="/assets/title.webp" alt="JEPA BADMINTON" width="1536" height="864" />
+        <span>LOADING</span>
+      </button>
+      <a id="source" href="https://github.com/yangwei251003/aerostrike-v2" target="_blank" rel="noopener"
+        >원작 AeroStrike v2 · yangwei251003 (MIT)</a
+      >
+    </div>
     <div id="poster"></div>
     <canvas id="court"></canvas>
     <main id="shell">
@@ -21,7 +31,7 @@
               d="M13 0h13L10 31H4zM29 4h11L15 33h-4zM41 12h7L19 35l-3-1zM3 33l11 5C8 50-4 40 3 33"
             />
           </svg>
-          AEROSTRIKE <em>VR</em>
+          JEPA <em>BADMINTON</em>
         </div>
         <nav><button data-key="guidePage"></button><button data-key="lang"></button></nav>
       </header>

@@ -12,7 +12,7 @@ export const kinds = {
   none: { gaze: 0, free: 0, lean: 0, prep: 0, open: 0, fake: 0, wild: Array(9).fill(0) },
   fakes: { gaze: 1, free: 0.8, lean: 0.7, prep: 0.5, fake: 0.2 },
 }
-export function season(kind, seed, { level, read, opponent, matches, goal = 11 }) {
+export function season(kind, seed, { level, read, opponent, matches, goal = 11, log }) {
   const p = Object.assign(makePlayer(seed), kinds[kind], { pace: 1, side: 0, wide: 0.55 }),
     luck = lcg(seed + 91),
     swing = new Swing(),
@@ -59,6 +59,7 @@ export function season(kind, seed, { level, read, opponent, matches, goal = 11 }
         f[0] += g.tell === 'fooled'
         f[1]++
         out.shots++
+        log?.(g, !!act?.faked)
         act = null
       } else if (shot && (g.incoming || g.phase === 'point' || g.phase === 'over')) {
         // How did the rival cope with that shot?
