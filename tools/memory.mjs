@@ -20,7 +20,7 @@ async function open() {
   await ready(p)
   return p
 }
-const ready = (p) => p.waitForFunction(() => window.__qaHook && !document.querySelector('[data-key=play]')?.disabled, null, { timeout: 60000 })
+const ready = (p) => p.waitForFunction(() => window.__qaHook && !document.getElementById('start').disabled, null, { timeout: 60000 })
 const shots = (p) => p.evaluate(() => __qaHook.game.reader.habits.map((h) => [h.n, +Math.hypot(...h.w).toFixed(4)]))
 const stored = (p) => p.evaluate(() => (JSON.parse(localStorage.getItem('aerostrike-vr-habits')) ?? []).map((h) => h.m[0]))
 // Eight shots with a tell, through the same calls the game makes.
@@ -36,7 +36,7 @@ const teach = (p) =>
 async function start(p, mode) {
   await p.evaluate((mode) => {
     __qaHook.s.mode = mode
-    __qaHook.action('vr')
+    __qaHook.enter()
   }, mode)
   await p.waitForFunction(() => __qaHook.renderer.xr.isPresenting && __qaHook.hands.every((h) => h.tracked), null, { timeout: 20000 })
   await p.evaluate(() => __qaHook.action('play'))

@@ -33,11 +33,6 @@ try {
     await p.waitForTimeout(400)
     await p.screenshot({ path: dir + n + '.png' })
   }
-  const click = (k) =>
-    p
-      .locator('[data-key="' + k + '"]')
-      .first()
-      .click()
   const metric = () =>
     p.evaluate(() => {
       const h = __qaHook,
@@ -66,13 +61,62 @@ try {
     await p.waitForFunction(() => __qaHook.lastFrames.length >= 24)
     return metric()
   }
-  const wait = () => p.waitForFunction(() => !!window.__qaHook, null, { timeout: 60000 })
-  await p.goto(origin + '?review=1')
-  await wait()
-  await snap('lobby')
-  await click('lang')
-  await click('mode:1')
-  await snap('doubles')
+  const label = (text) =>
+    p.waitForFunction((v) => document.querySelector('#start span').textContent === v, text, { timeout: 60000 })
+  // Without a headset: one page that says so, and no court to download.
+  const loads = []
+  p.on('request', (r) => loads.push(r.url()))
+  await p.goto(origin)
+  await label('VR ONLY')
+  assert(await p.locator('#start').isDisabled())
+  assert.match(await p.locator('#note').innerText(), /헤드셋/)
+  assert(await p.locator('#watch').isVisible())
+  assert(!loads.some((u) => /\.(glb|mp4)$/.test(u)), 'the game loaded without a headset')
+  await snap('headset')
+  await p.setViewportSize({ width: 390, height: 844 })
+  await snap('headset-phone')
+  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390)
+  await p.setViewportSize({ width: 1280, height: 720 })
+  // Someone who played before the defaults changed.
+  await p.evaluate(() =>
+    localStorage.setItem('aerostrike-vr-3', JSON.stringify({ space: 2, pace: 0, guide: 1, skill: 0.2, tension: 26 }))
+  )
+  await p.addInitScript({
+    content:
+      fs.readFileSync('node_modules/iwer/build/iwer.min.js', 'utf8') +
+      ';window.device=new IWER.XRDevice(IWER.metaQuest2,{stereoEnabled:true});device.installRuntime({forceInstall:true});',
+  })
+  // One press on START goes straight into VR. The opening runs in there.
+  await p.goto(origin + '?review=1&opening=1')
+  await label('PRESS START')
+  report.loadMs = await p.evaluate(() => Math.round(performance.now()))
+  console.log('ready to press after', report.loadMs, 'ms')
+  assert(await p.locator('#watch').isHidden())
+  await snap('title')
+  assert.equal(await p.evaluate(() => __qaHook.lastFrames.length), 0, 'the court ran behind the title')
+  report.settings = await p.evaluate(() => {
+    const { space, pace, guide, skill, tension } = __qaHook.s
+    return { space, pace, guide, skill, tension }
+  })
+  assert.deepEqual(report.settings, { space: 1, pace: 2, guide: 0, skill: 0.5, tension: 26 })
+  await p.locator('#start').click()
+  await p.waitForFunction(() => __qaHook.renderer.xr.isPresenting)
+  await p.waitForFunction(() => __qaHook.film.time > 1.5)
+  await snap('xropening')
+  assert.equal(await p.evaluate(() => __qaHook.ui.page), 'opening')
+  const act = (k) => p.evaluate((k) => __qaHook.action(k), k)
+  const button = async (id, value, hand = 'right') => {
+    await p.evaluate(
+      ([id, value, hand]) => device.controllers[hand].updateButtonValue(id, value),
+      [id, value, hand]
+    )
+    await p.waitForTimeout(180)
+  }
+  await button('trigger', 1)
+  await button('trigger', 0)
+  assert.deepEqual(await p.evaluate(() => [__qaHook.ui.page, __qaHook.film.playing]), ['lobby', false])
+  await p.waitForFunction(() => __qaHook.hands.every((h) => h.tracked))
+  await snap('xrlobby')
   const checkVoices = async (lang) => {
     const voices = await p.evaluate(async (lang) => {
       const { sound } = __qaHook
@@ -85,64 +129,21 @@ try {
     assert.equal(voices, lang ? 24 : 27)
     return voices
   }
-  report.en = await checkVoices(1)
-  await click('lang')
   report.ko = await checkVoices(0)
-  await click('gear')
-  await snap('gear')
-  await click('back')
-  await click('fit')
-  await snap('fit')
-  await click('back')
-  await clearTimings()
-  await click('play')
-  report.ready = await sample()
-  await snap('court')
-  await p.mouse.click(701, 362)
-  await p.waitForFunction(() => __qaHook.game.incoming && __qaHook.game.phase === 'flight')
-  report.rally = await metric()
-  assert.equal(report.rally.phase, 'flight')
-  await p.screenshot({ path: dir + 'rally.png' })
-  await p.keyboard.press('Escape')
-  await snap('pause')
-  await click('end')
-  await click('mode:2')
-  await click('play')
-  await p.waitForFunction(() => __qaHook.game.phase === 'flight' && __qaHook.game.ball.z > 3.05)
-  await p.mouse.click(786, 310)
-  await p.waitForFunction(() => __qaHook.game.hits > 0)
-  await p.keyboard.press('Escape')
-  await click('end')
-  console.log('desktop', report)
-  await p.setViewportSize({ width: 390, height: 844 })
-  await click('mode:0')
-  await p.locator('[data-key=opponent][data-dir="1"]').click()
-  await snap('mobile')
-  await p.locator('[data-key=opponent][data-dir="1"]').click()
-  await snap('claude')
-  await click('fit')
-  await snap('mobile-fit')
-  await click('back')
-  await p.setViewportSize({ width: 1280, height: 720 })
-  await p.addInitScript({
-    content:
-      fs.readFileSync('node_modules/iwer/build/iwer.min.js', 'utf8') +
-      ';window.device=new IWER.XRDevice(IWER.metaQuest2,{stereoEnabled:true});device.installRuntime({forceInstall:true});',
-  })
-  await p.reload()
-  await wait()
-  await click('mode:1')
-  await click('vr')
-  await p.waitForFunction(() => __qaHook.hands.every((h) => h.tracked))
-  await snap('xrmenu')
-  const act = (k) => p.evaluate((k) => __qaHook.action(k), k)
-  const button = async (id, value, hand = 'right') => {
-    await p.evaluate(
-      ([id, value, hand]) => device.controllers[hand].updateButtonValue(id, value),
-      [id, value, hand]
-    )
-    await p.waitForTimeout(180)
+  await act('lang')
+  report.en = await checkVoices(1)
+  await snap('xrlobby-en')
+  await act('lang')
+  for (const page of ['gear', 'setup', 'guidePage']) {
+    await act(page)
+    await snap('xr' + page)
+    await act('back')
   }
+  await p.evaluate(() => {
+    __qaHook.s.mode = 1
+    __qaHook.show('lobby')
+  })
+  await snap('xrmenu')
   // Point the controller ray at Grip fit on the doubles lobby, then squeeze.
   await p.evaluate(() => {
     const h = __qaHook,
@@ -181,6 +182,20 @@ try {
   report.xrRally = await metric()
   assert(report.xrRally.tris <= 150000 && report.xrRally.calls <= 100)
   await p.screenshot({ path: dir + 'xrswing.png' })
+  // The shuttle keeps its size, so it looks smaller the further away it is.
+  const spread = await p.evaluate(async () => {
+    const seen = []
+    for (let i = 0; i < 40; i++) {
+      await new Promise((r) => setTimeout(r, 30))
+      seen.push([__qaHook.game.ball.z, __qaHook.bird.scale.x])
+    }
+    return { size: [...new Set(seen.map((v) => v[1]))], far: Math.max(...seen.map((v) => v[0])) - Math.min(...seen.map((v) => v[0])) }
+  })
+  assert(spread.size.length === 1 && spread.size[0] < 1.3, 'the shuttle changes size: ' + spread.size)
+  report.umpire = await p.evaluate(() => {
+    const { umpire, game } = __qaHook
+    return { turn: umpire.turn.toArray(), height: umpire.mesh.geometry.boundingBox.max.y, phase: game.phase }
+  })
   await p.waitForFunction(() => __qaHook.cadence.total >= 72)
   await button('y-button', 1, 'left')
   await button('y-button', 0, 'left')
@@ -257,8 +272,31 @@ try {
     await act('pause')
   }
   await act('resume')
+  // Leaving VR keeps the match. One press goes back into it, without the opening.
+  const kept = await p.evaluate(() => __qaHook.game.hits)
   await act('exit')
-  await p.waitForFunction(() => __qaHook.ui.page === 'pause' && !__qaHook.renderer.xr.isPresenting)
+  await label('CONTINUE')
+  await snap('continue')
+  await p.evaluate(() => {
+    const xr = navigator.xr,
+      open = xr.requestSession
+    xr.requestSession = async () => {
+      xr.requestSession = open
+      throw Error('refused')
+    }
+  })
+  await p.locator('#start').click()
+  await p.waitForFunction(() => document.getElementById('note').textContent.includes('시작하지 못했습니다'))
+  await snap('refused')
+  await p.locator('#start').click()
+  await p.waitForFunction(() => __qaHook.renderer.xr.isPresenting && __qaHook.hands.every((h) => h.tracked))
+  await snap('xrback')
+  assert.deepEqual(
+    await p.evaluate(() => [__qaHook.ui.page, __qaHook.game.hits, __qaHook.film.playing]),
+    ['pause', kept, false]
+  )
+  await act('exit')
+  await label('CONTINUE')
   assert(report.swings.every((x) => x.hits > 0))
   // Shots really played with a tracked controller were learned and kept.
   report.learned = await p.evaluate(() => ({
@@ -271,8 +309,8 @@ try {
   assert(report.grip[0].some((v) => v !== 0))
   assert.equal(report.xr.eyes, 2)
   assert.deepEqual(errors, [])
-  assert(report.xr.tris <= 150000 && report.rally.tris <= 150000)
-  assert(report.xr.calls <= 100 && report.rally.calls <= 100)
+  assert(report.xr.tris <= 150000 && report.xrRally.tris <= 150000)
+  assert(report.xr.calls <= 100 && report.xrRally.calls <= 100)
   report.errors = errors
   fs.writeFileSync(dir + 'check.json', JSON.stringify(report, null, 2))
   console.log('OK')

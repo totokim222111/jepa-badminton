@@ -23,7 +23,7 @@ try {
   })
   await p.goto(origin + '?review=1')
   await p.waitForFunction(() => !!window.__qaHook, null, { timeout: 90000 })
-  await p.locator('[data-key="vr"]').first().click()
+  await p.locator('#start').click()
   await p.waitForFunction(() => __qaHook.hands.every((h) => h.tracked))
   const report = await p.evaluate(async (pressured) => {
     const h = __qaHook,

@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-function surface(scene, w, h, width) {
+export function surface(scene, w, h, width) {
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
@@ -22,10 +22,11 @@ export function spatial(scene, s) {
     board = surface(scene, 1024, 256, 4.75)
   // Beside the court, away from the racket hand and above the partner's head.
   // Over the net it covered four in ten incoming shots.
-  board.m.scale.setScalar(0.7)
+  // The umpire sits just to the left of it.
+  board.m.scale.setScalar(0.66)
   function placeBoard() {
     const side = s.hand ? 1 : -1
-    board.m.position.set(4.1 * side, 2.75, -2.2)
+    board.m.position.set(3.75 * side, 2.75, -2.2)
     board.m.rotation.y = -0.5 * side
   }
   const ray = new T.Raycaster(),

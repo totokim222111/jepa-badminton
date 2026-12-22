@@ -19,7 +19,7 @@ export function season(kind, seed, { level, read, opponent, matches, goal = 11, 
     out = { won: 0, points: 0, rally: 0, after: {}, trust: 0, fakes: 0, reads: 0, shots: 0, sold: [[0, 0], [0, 0]] }
   let saved
   for (let m = 0; m < matches; m++) {
-    const s = { ...structuredClone(defaultSettings), level, read, opponent, goal }
+    const s = { ...structuredClone(defaultSettings), level, read, opponent, goal, pace: 1 }
     const g = new Match(s, () => {}, lcg(seed * 31 + m), saved)
     g.eye = p.eye
     g.start()
@@ -37,7 +37,7 @@ export function season(kind, seed, { level, read, opponent, matches, goal = 11, 
       const f = g.flight
       if (g.phase === 'flight' && g.incoming && seen !== f) {
         seen = f
-        act = intend(p, f, g.rate)
+        act = intend(p, f, g.rate, { skill: g.skill })
         whiff = luck() < 0.13
       }
       const t = act && g.phase === 'flight' && g.incoming ? g.t / g.rate - act.tc : -2

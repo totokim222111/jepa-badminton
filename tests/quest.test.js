@@ -18,7 +18,7 @@ test('new sessions start in Korean with the even, flexible 4U strung at 24 lb', 
   for (const lang of [0, 1]) {
     s.lang = lang
     for (const page of ['gear', 'fit', 'setup', 'lobby']) {
-      for (const r of layout(s, page, null, true, true).rows)
+      for (const r of layout(s, page, null).rows)
         if (r.k) assert(r.val !== undefined && !String(r.val).includes('|'))
     }
   }

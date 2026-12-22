@@ -1,6 +1,6 @@
 import { Vector3 as V, Quaternion as Q, Euler } from 'three'
 import { clamp } from '../src/flight.js'
-import { base, spec } from './game.js'
+import { base, spec, help } from './game.js'
 
 const rad = Math.PI / 180,
   axis = new V(),
@@ -94,6 +94,7 @@ export class Swing {
     this.rot = new Q()
     this.local = new V()
     this.b = new V()
+    this.aim = new V()
     this.valid = false
     this.peak = 0
   }
@@ -146,7 +147,7 @@ export class Swing {
       )
     )
       return false
-    const assist = [0.092, 0.044, 0.009][s.space]
+    const { room } = help(game.skill)
     const steps = Math.min(
       48,
       1 + Math.ceil((this.old.distanceTo(this.head) + this.b.copy(prev).distanceTo(b)) / 0.024)
@@ -163,8 +164,8 @@ export class Swing {
         .applyQuaternion(temp.slerpQuaternions(this.rot, this.q, t).invert())
       const x = this.local.x,
         y = this.local.y - g.head
-      if (Math.abs(this.local.z) >= 0.04 + assist) continue
-      const e = Math.hypot(x / (g.rx + 0.021 + assist), y / (g.ry + 0.021 + assist))
+      if (Math.abs(this.local.z) >= 0.04 + room) continue
+      const e = Math.hypot(x / (g.rx + 0.021 + room), y / (g.ry + 0.021 + room))
       if (e < off) {
         off = e
         when = t
@@ -175,7 +176,14 @@ export class Swing {
     if (off > 1) return false
     // Start the outgoing flight where and when the strings met the cork.
     this.b.lerpVectors(prev, b, when)
+    // A fast racket turns 20 degrees in a frame. Take the face as it was then.
+    n.set(0, 0, -1).applyQuaternion(temp.slerpQuaternions(this.rot, this.q, when))
+    if (n.z > 0) n.negate()
+    // Off the strings along the face, dragged a little by the swing across it.
+    const push = n.dot(this.velocity)
+    this.aim.copy(n).multiplyScalar(0.82 * Math.max(push, 0.3)).addScaledVector(this.velocity, 0.18)
     return game.swing({
+      aim: this.aim,
       speed,
       nx: n.x,
       ny: n.y,

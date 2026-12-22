@@ -148,6 +148,18 @@ function bake(from, path, speed, slope, kind) {
     ny,
   }
 }
+// A shot nobody steered: this speed, this angle, wherever it comes down.
+export function loose(from, heading, speed, slope, kind) {
+  const to = { x: from.x + 6 * Math.sin(heading), z: from.z - 6 * Math.cos(heading) }
+  return bake(from, line(from, to), speed, slope, kind)
+}
+// How far a launch carries, and the speed that carries this angle that far.
+export function range(from, speed, slope) {
+  trace(speed, slope, from.y, Infinity)
+  return last.u
+}
+export const paceFor = (from, slope, distance) =>
+  solve((v) => trace(v, slope, from.y, distance) - cork, 4, 105, 0.006, 24) ?? 105
 // Flattest launch that passes the tape by `gap`. Null when the shuttle is
 // too slow to get over at any reasonable angle.
 const overTape = (speed, y, path, gap) =>
@@ -289,8 +301,10 @@ export function endRally(b, net) {
 }
 // Racket-head speed (m/s) to launch speed (m/s), before equipment.
 export const launchSpeed = {
-  smash: (s) => Math.min(118, 20 + 3 * s),
+  smash: (s) => Math.min(118, 8 + 3.4 * s),
   drive: (s) => 14 + 1.9 * s,
   drop: (s) => 8.5 + 2.1 * s,
+  clear: (s) => 14 + 1.9 * s,
+  lift: (s) => 14 + 1.9 * s,
 }
 export const swingPower = (s) => clamp(1.04 * (1 - Math.exp(-s / 10.5)))

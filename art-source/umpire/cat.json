@@ -1,0 +1,4 @@
+{
+ "prompt": "One small plump orange tabby cat with big jade green eyes, dark orange tiger stripes on the forehead, back, legs and tail, white muzzle, white chest, four white socks, one narrow crimson collar with a tiny golden bell. It sits upright like a dignified umpire, front legs straight and together, back straight, ears up, thick tail curled forward around its right side with a white tip, resting on the ground beside the body and clearly separate from the legs. Calm, slightly judging expression, mouth closed. Three-quarter front view from slightly above eye level, whole body in frame with a wide margin. Clean solid 3D animation film figure with smooth simplified fur clumps, no loose hair strands, soft even studio light, no cast shadow. Pure white seamless background, nothing else in the picture. No text.",
+ "options": { "model": "gpt-image-2.6-sunburst", "size": "1024x1024", "quality": "high", "n": 1, "output_format": "png" }
+}

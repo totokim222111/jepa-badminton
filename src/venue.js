@@ -22,6 +22,8 @@ function logo(c,x,y,s,col){
   }
   c.beginPath();c.arc(-.068,.64,.143,0,pi*2);c.fill();c.restore()
 }
+// `small` leaves the lines and the lettering to `marks`, which stay sharp at
+// the player's feet.
 function court(cyber=false,small=false){
  return paint(small?1024:2048,small?2048:4096,(c,w,h)=>{
   let seed=117
@@ -57,6 +59,7 @@ function court(cyber=false,small=false){
     a[i]+=grain;a[i+1]+=grain;a[i+2]+=grain
   }
   c.putImageData(img,0,0)
+  if(small)return
   c.strokeStyle=cyber?'#00f5ff':'#ecf8ea';c.lineWidth=.04;c.strokeRect(-3.03,-6.68,6.06,13.36)
   c.beginPath()
   for(const s of [1,-1]){
@@ -70,12 +73,49 @@ function court(cyber=false,small=false){
     logo(c,-1.15,-3.85,.48,'#dff9e9')
     c.transform(1,0,-.19,1,0,0)
     c.fillStyle='#def3eb';c.font='.64px Barlow, sans-serif'
-    c.scale(.01,.01);c.font='52px Barlow, sans-serif';if(cyber){c.fillStyle='#ff3ca6';c.fillText('CYBERSTRIKE',-172,-367)}else{c.fillText(remix?'JEPA  BADMINTON':'AEROSTRIKE',-158,-367)};c.restore()
+    c.scale(.01,.01);c.font='52px Barlow, sans-serif';if(cyber){c.fillStyle='#ff3ca6';c.fillText('CYBERSTRIKE',-172,-367)}else{c.fillText('AEROSTRIKE',-158,-367)};c.restore()
     c.save();if(sign===1)c.rotate(pi)
     c.fillStyle='#dcffefeb';c.textAlign='center'
-    c.scale(.01,.01);c.font='38px Barlow, sans-serif';if(cyber){c.fillStyle='#00f5ff';c.fillText('C Y B E R   M O D   /   M I T   R E M I X',0,-729)}else{c.fillText(small?'J E P A   /   B A D M I N T O N':'S I N G L E S    /    O P E N     2 6',0,-729)};c.restore()
+    c.scale(.01,.01);c.font='38px Barlow, sans-serif';if(cyber){c.fillStyle='#00f5ff';c.fillText('C Y B E R   M O D   /   M I T   R E M I X',0,-729)}else{c.fillText('S I N G L E S    /    O P E N     2 6',0,-729)};c.restore()
   }
  })
+}
+// Court lines worked out per pixel: 4 cm wide at any distance, never blurred
+// and never shimmering. The box filter is exact for a straight edge.
+function lines(mat,paint){
+ mat.onBeforeCompile=s=>{
+   s.uniforms.paint=paint
+   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 ground;')
+     .replace('#include <begin_vertex>','#include <begin_vertex>\nground=(modelMatrix*vec4(position,1.)).xz;')
+   s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+     varying vec2 ground; uniform vec3 paint;
+     float bar(float d,float w){return max(0.,min(d+w*.5,.02)-max(d-w*.5,-.02))/w;}`)
+     .replace('#include <map_fragment>',`#include <map_fragment>
+     vec2 p=abs(ground),dx=dFdx(ground),dy=dFdy(ground);
+     vec2 w=max(vec2(length(vec2(dx.x,dy.x)),length(vec2(dx.y,dy.y))),vec2(.0004));
+     float along=(bar(p.x-3.03,w.x)+bar(p.x-2.57,w.x)+bar(p.x,w.x)*step(1.98,p.y))*step(p.y,6.7);
+     float across=(bar(p.y-1.98,w.y)+bar(p.y-5.94,w.y)+bar(p.y-6.68,w.y))*step(p.x,3.05);
+     diffuseColor.rgb=mix(diffuseColor.rgb,paint,min(1.,max(along,across))*.94);`)
+ }
+ mat.customProgramCacheKey=()=>'court-lines'
+}
+// The names painted beside and behind the court.
+function lettering(){
+ const map=paint(2048,512,c=>{
+   c.fillStyle='#fff';logo(c,96,116,150,'#fff')
+   c.save();c.transform(1,0,-.19,1,0,0);c.font='176px Barlow, sans-serif';c.fillText('JEPA  BADMINTON',270,204);c.restore()
+   c.textAlign='center';c.font='120px Barlow, sans-serif';c.fillText('J E P A   /   B A D M I N T O N',1024,440)
+ })
+ const flat=(w,h,x,z,turn,v0,v1)=>{
+   const g=new T.PlaneGeometry(w,h).rotateX(-pi/2).rotateY(turn).translate(x,.004,z),uv=g.attributes.uv
+   for(let i=0;i<uv.count;i++)uv.setY(i,v0+(v1-v0)*uv.getY(i))
+   return g
+ }
+ // Clear of the umpire's stand by the net post.
+ return new T.Mesh(mergeGeometries([
+   flat(5.2,.65,-4.0,-3.9,pi/2,.5,1),flat(5.2,.65,4.0,3.9,-pi/2,.5,1),
+   flat(4.2,.525,0,-7.3,0,0,.5),flat(4.2,.525,0,7.3,pi,0,.5)
+ ]),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,opacity:.9}))
 }
 function barrier(){
  return paint(4096,256,(c,w,h)=>{
@@ -131,21 +171,31 @@ let remix=false
 export function venue(world,tex,compact=false,tour=false){
  remix=tour
  const scene=new T.Group();world.add(scene);scene.name='End change'
- tex.colorSpace=T.SRGBColorSpace
- tex.wrapS=T.RepeatWrapping
- const bg=mesh(scene,new T.SphereGeometry(43,tour?40:compact?72:112,tour?24:compact?52:90),flat(0xa0b1c9,tex),0,.22,0)
- bg.material.side=T.BackSide;bg.rotation.y=-.89
- const uv=bg.geometry.attributes.uv
- for(let i=0;i<uv.count;i++){
-    const v=uv.getY(i)-.5
-    const remap=v<0?v: v<.066?v*1.82:.12+(v-.066)*.875
-    uv.setXY(i,uv.getX(i)*2-.89,.477+remap)
+ // The headset version brings its own stands. This wraps the flat panorama.
+ if(tour)scene.add(tex)
+ else{
+  tex.colorSpace=T.SRGBColorSpace
+  tex.wrapS=T.RepeatWrapping
+  const bg=mesh(scene,new T.SphereGeometry(43,compact?72:112,compact?52:90),flat(0xa0b1c9,tex),0,.22,0)
+  bg.material.side=T.BackSide;bg.rotation.y=-.89
+  const uv=bg.geometry.attributes.uv
+  for(let i=0;i<uv.count;i++){
+     const v=uv.getY(i)-.5
+     const remap=v<0?v: v<.066?v*1.82:.12+(v-.066)*.875
+     uv.setXY(i,uv.getX(i)*2-.89,.477+remap)
+  }
  }
  const floor=mesh(scene,new T.PlaneGeometry(45,45),flat(0x102944),0,-.011,0)
  floor.rotation.x=-pi/2
  const texClassic=court(false,tour),texCyber=court(true,tour)
  const floorMat=flat(0xffffff,window.__cyberMode?texCyber:texClassic)
- window.__applyCyberVenue=on=>{floorMat.map=on?texCyber:texClassic;floorMat.needsUpdate=true}
+ const ink={value:new T.Color('#ecf8ea')},names=tour&&lettering()
+ if(tour){lines(floorMat,ink);names.renderOrder=-1;scene.add(names)}
+ window.__applyCyberVenue=on=>{
+   floorMat.map=on?texCyber:texClassic;floorMat.needsUpdate=true
+   ink.value.set(on?'#00f5ff':'#ecf8ea')
+   if(tour)names.material.color.set(on?'#ff3ca6':'#dff5ea')
+ }
  const mat=mesh(scene,new T.PlaneGeometry(11,22),floorMat)
  mat.rotation.x=-pi/2;mat.receiveShadow=true
  const boxes=new Map()
@@ -162,12 +212,14 @@ export function venue(world,tex,compact=false,tour=false){
    const side=mesh(scene,new T.PlaneGeometry(20.4,.915),led,7.92*s,.458,0)
    side.rotation.y=-s*pi/2
    box(0,.935,10.12*s,16,.042,.084,0x364155)
-   box(0,.672,13.7*s,29.6,1.39,.36,0x081624)
-   box(0,1.44,13.7*s,29.6,.10,.39,0x101f32)
-   box(0,1.63,13.75*s,30,.025,.14,0x2989bc)
+   if(!tour){
+     box(0,.672,13.7*s,29.6,1.39,.36,0x081624)
+     box(0,1.44,13.7*s,29.6,.10,.39,0x101f32)
+     box(0,1.63,13.75*s,30,.025,.14,0x2989bc)
+     box(12.34*s,.69,0,.5,1.5,28,0x071c29)
+     box(12.34*s,1.66,0,.24,.028,28,0x348bb2)
+   }
    box(0,.038,10.15*s,16.1,.076,.29,0x091725)
-   box(12.34*s,.69,0,.5,1.5,28,0x071c29)
-   box(12.34*s,1.66,0,.24,.028,28,0x348bb2)
    box(7.92*s,.935,0,.084,.042,20.4,0x364155)
    const x=3.057*s
    box(x+s*.309,.088,0,.69,.172,.35,0x1d3671)
@@ -182,21 +234,23 @@ export function venue(world,tex,compact=false,tour=false){
    }
  }
  net(scene)
- // Low sideline seats, equipment bins and an umpire stand
+ // Low sideline seats, equipment bins and an umpire stand. In the headset it
+ // stands by the net post, where umpires sit and where the player can see it.
+ const stand=tour?0:3.1
  for(const i of [-1,1]){
-   const z=3.1+i*.36
+   const z=stand+i*.36
    box(-4.23,1.01,z,.071,2.04,.062,0x536988,0,0,.115)
    box(-4.67,1.01,z,.071,2.04,.062,0x536988,0,0,-.07)
  }
- for(let y=.28;y<1.8;y+=.29)box(-4.115-y*.115,y,3.1,.126,.054,.78,0x82909f)
+ for(let y=.28;y<1.8;y+=.29)box(-4.115-y*.115,y,stand,.126,.054,.78,0x82909f)
  for(const s of [-1,1]){
-   box(-4.42,2.115,3.1+s*.373,.51,.09,.063,0x20354a)
-   box(-4.45,1.32,3.1+s*.375,.51,.65,.052,0x15375b)
-   box(-4.45,1.58,3.1+s*.406,.51,.042,.025,0xdaf434)
-   box(-4.45,.054,3.1+s*.35,.8,.108,.125,0x273042)
+   box(-4.42,2.115,stand+s*.373,.51,.09,.063,0x20354a)
+   box(-4.45,1.32,stand+s*.375,.51,.65,.052,0x15375b)
+   box(-4.45,1.58,stand+s*.406,.51,.042,.025,0xdaf434)
+   box(-4.45,.054,stand+s*.35,.8,.108,.125,0x273042)
  }
- box(-4.4,1.96,3.1,.59,.14,.82,0x1b3155)
- box(-4.72,2.27,3.1,.086,.65,.82,0x2d4874)
+ box(-4.4,1.96,stand,.59,.14,.82,0x1b3155)
+ box(-4.72,2.27,stand,.086,.65,.82,0x2d4874)
  for(let i=0;i<4;i++){
    const x=i%2?-6.7:6.7,z=(i<2?1:-1)*5.85
    box(x,.29,z,.52,.58,1.35,0x182645)

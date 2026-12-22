@@ -8,7 +8,6 @@ export const terms = {
   resume: '계속하기|Resume',
   end: '경기 종료|End match',
   back: '돌아가기|Back',
-  vr: 'VR 입장|Enter VR',
   exit: 'VR 종료|Exit VR',
   lobby: '경기 준비|Lobby',
   again: '다시 대결|Rematch',
@@ -16,7 +15,6 @@ export const terms = {
   gear: '라켓 설정|Racket',
   fit: '손 맞춤|Grip fit',
   setup: '환경 설정|Settings',
-  classic: '클래식|Classic',
   guidePage: '조작법|Controls',
   lang: 'English|한국어',
   opponent: '상대|Opponent',
@@ -77,9 +75,13 @@ export const terms = {
   clean: '정타|Clean',
   edge: '빗맞음|Off-centre',
   newBest: '최고 기록|New best',
-  unable: 'VR 기기를 연결한 뒤 다시 시도하세요.|Connect a VR headset and try again.',
-  loading: '코트 준비 중…|Preparing court…',
-  failed: '로딩 실패 · 다시 시도|Load failed · Retry',
+  // The flat title page.
+  headset: 'VR 헤드셋 전용 게임입니다. Quest 브라우저에서 이 주소를 열어 주세요.|This game needs a VR headset. Open this address in the Quest browser.',
+  paused: '경기가 멈춰 있습니다. 누르면 VR에서 이어집니다.|Your match is paused. Press to go on in VR.',
+  unable: 'VR을 시작하지 못했습니다. 헤드셋을 확인하고 다시 눌러 주세요.|VR did not start. Check the headset and press again.',
+  failed: '코트를 불러오지 못했습니다. 다시 눌러 주세요.|The court did not load. Press to try again.',
+  watch: '오프닝 보기|Watch the opening',
+  source: '원작 AeroStrike v2 · yangwei251003 (MIT)|Based on AeroStrike v2 by yangwei251003 (MIT)',
 }
 const labels = {
   mode: ['single', 'pair', 'practice'],
@@ -101,13 +103,6 @@ const ranges = {
   size: [80, 155, 5, '%'],
   tension: [20, 32, 1, ' lb'],
 }
-const keys = ['gear', 'fit', 'setup', 'classic']
-const icons = [
-  'M5 18l-3 3m3-3 4-5c-3-7 6-14 11-10 6 6-5 16-11 10m-5 4 3 3',
-  'M5 13V7a1.5 1.5 0 0 1 3 0v4-7a1.5 1.5 0 0 1 3 0v7-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v9l2-3c2-2 4 0 2 3l-4 7H9l-6-7q-2-5 2-1z',
-  'M2 6h6m4 0h10M2 12h12m4 0h4M2 18h3m4 0h13M8 4v4m10 2v4M5 16v4',
-  'M4 20 20 4M8 4h12v12',
-]
 export const tr = (s, key) => {
   const [ko, en] = (terms[key] ?? key).split('|')
   return s.lang && en ? en : ko
@@ -135,7 +130,7 @@ export function change(s, key, d) {
   } while (key === 'partner' && s.partner && s.partner === s.opponent)
   if (key === 'opponent' && s.opponent === s.partner) s.partner = 0
 }
-export function layout(s, page, g, xr, supported, notice) {
+export function layout(s, page, g, notice) {
   const t = (k) => tr(s, k),
     rows = [],
     action = (...items) => rows.push({ buttons: items.map((key) => ({ key, label: t(key) })) })
@@ -151,22 +146,19 @@ export function layout(s, page, g, xr, supported, notice) {
         ? s[k] + (k === 'goal' ? '' : ranges[k][3])
         : t(opts[s[k]])
     if (k === 'level' && !s.level) val += ' ' + Math.round(s.skill * 100)
-    if (xr && k === 'opponent' && s.opponent)
+    if (k === 'opponent' && s.opponent)
       val += ' · ' + t(['올라운드|All-round', '공격|Attack', '수비|Defense'][s.opponent - 1])
     rows.push({ name, val, k })
   }
   const fields = (...arr) => arr.forEach(field)
   if (page === 'lobby') {
-    if (xr) field('mode')
-    field('opponent')
+    fields('mode', 'opponent')
     if (s.mode === 1) field('partner')
     if (s.mode !== 2) fields('level', 'goal')
     else fields('drill', 'space', 'pace')
-    if (xr) {
-      action('gear', 'fit', 'setup')
-      action('align', 'guidePage', 'lang')
-      action('play', 'exit')
-    } else action(...(supported ? ['vr', 'play'] : ['play', 'vr']))
+    action('gear', 'fit', 'setup')
+    action('align', 'guidePage', 'lang')
+    action('play', 'exit')
   } else if (page === 'gear') {
     fields('balance', 'weight', 'shaft', 'tension', 'length', 'size')
     note(
@@ -181,7 +173,7 @@ export function layout(s, page, g, xr, supported, notice) {
     field('hand')
     for (let i = 0; i < 6; i++) field('g:' + i)
     if (notice) note(notice)
-    action('back', xr ? 'calibrate' : 'vr', 'reset')
+    action('back', 'calibrate', 'reset')
   } else if (page === 'calibrate') {
     note(notice || '라켓 손의 트리거를 누르면 채가 멈춥니다.|Hold the racket trigger to freeze the racket.')
     note('손을 손잡이에 맞춘 뒤 놓으세요.|Align your hand with the grip, then release.')
@@ -206,8 +198,7 @@ export function layout(s, page, g, xr, supported, notice) {
     note(g.score.join('  –  '))
     action('resume', 'end')
     action('gear', 'fit', 'setup')
-    if (xr) action('align', 'guidePage', 'exit')
-    else action('vr', 'guidePage')
+    action('align', 'guidePage', 'exit')
   } else if (page === 'over') {
     note(g.score.join('  –  '))
     note(t('record') + '  ' + g.best + '     ' + t('fast') + '  ' + Math.round(g.top) + ' km/h')
@@ -227,7 +218,7 @@ export function layout(s, page, g, xr, supported, notice) {
   } else {
     note('주변을 비우고 스트랩을 착용하세요.|Clear your play space and secure the straps.')
     note(
-      'VR · 트리거로 서브하거나 반대 손 트리거로 셔틀을 띄워 치세요.|VR · Trigger serves. Toss with the other trigger and swing.'
+      '트리거로 서브하거나 반대 손 트리거로 셔틀을 띄워 치세요.|Trigger serves. Toss with the other trigger and swing.'
     )
     note('Y 또는 B로 일시 정지 · 정면 맞춤으로 코트 정렬|Y or B pauses. Recenter aligns the court.')
     note(
@@ -236,95 +227,7 @@ export function layout(s, page, g, xr, supported, notice) {
     note(
       '라켓을 위로 열면 클리어, 살짝 치면 드롭, 높게 내려치면 스매시.|Open the face to clear, tap to drop, swing down high to smash.'
     )
-    if (!xr)
-      note(
-        '마우스·터치로 코스를 조준하고 타점에서 누르세요. 우클릭은 드롭, Esc는 메뉴입니다.|Aim and click or tap at contact. Right click drops. Esc opens the menu.'
-      )
     action('back')
   }
   return { title: t(page === 'over' ? (g.winner ? 'loss' : 'win') : page), rows }
-}
-export function html(ui, s, featured) {
-  const { page, data } = ui,
-    t = (k) => tr(s, k),
-    main = page === 'lobby'
-  const button = (k, label = t(k), css = '') =>
-    '<button class="' + css + '" data-key="' + k + '">' + label + '</button>'
-  const el = (id) => document.getElementById(id)
-  el('shell').hidden = !page
-  el('hud').hidden = !!page
-  if (!page) {
-    el('pause').textContent = t('pause')
-    return
-  }
-  document.documentElement.lang = s.lang ? 'en' : 'ko'
-  document.title = t('JEPA Badminton · VR 배드민턴|JEPA Badminton · VR')
-  for (const b of document.querySelectorAll('nav button')) b.textContent = t(b.dataset.key)
-  const title = main
-    ? '<h1>JEPA <b>BADMINTON</b></h1><div class="tabs">' +
-      labels.mode.map((k, i) => button('mode:' + i, t(k), s.mode === i ? 'on' : '')).join('') +
-      '</div>'
-    : '<h2>' + data.title + '</h2>'
-  el('panel').className = main ? '' : 'detail'
-  const step = (r, d) =>
-    '<button data-key="' +
-    r.k +
-    '" data-dir="' +
-    d +
-    '" aria-label="' +
-    r.name +
-    ' ' +
-    (d < 0 ? '−' : '+') +
-    '">' +
-    (d < 0 ? '‹' : '›') +
-    '</button>'
-  el('panel').innerHTML =
-    title +
-    data.rows
-      .map((r) =>
-        r.note
-          ? '<p>' + r.note + '</p>'
-          : r.buttons
-            ? '<div class="actions">' +
-              r.buttons
-                .map((b, i) =>
-                  button(
-                    b.key,
-                    b.label,
-                    i === 0 && ['play', 'vr', 'resume', 'back', 'again'].includes(b.key) ? 'primary' : ''
-                  )
-                )
-                .join('') +
-              '</div>'
-            : '<div class="row"><span>' +
-              r.name +
-              '</span>' +
-              step(r, -1) +
-              '<strong>' +
-              r.val +
-              '</strong>' +
-              step(r, 1) +
-              '</div>'
-      )
-      .join('')
-  el('athlete').innerHTML =
-    main && !s.opponent
-      ? '<strong>' + t('무작위|Random') + '</strong><span>' + t('경기마다 추첨|Draw on start') + '</span>'
-      : main
-        ? '<strong>' +
-          t(names[featured]) +
-          '</strong><span>' +
-          t(['올라운드|All-round', '공격형|Attack', '수비형|Defense'][featured]) +
-          '</span>'
-        : ''
-  el('athlete').hidden = !main
-  el('athlete').style.borderColor = ['#66f4d2', '#ffbf42', '#ff9a81'][featured]
-  document.querySelector('footer').innerHTML = keys
-    .map((k, i) => {
-      const label = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + icons[i] + '"/></svg>' + t(k)
-      return k === 'classic'
-        ? '<a href="/classic/" title="Classic · EN / 中文">' + label + '</a>'
-        : button(k, label)
-    })
-    .join('')
 }

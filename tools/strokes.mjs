@@ -6,7 +6,7 @@
 // some players show none, because the right ones for a real person are unknown.
 import fs from 'node:fs'
 import { Vector3 as V, Quaternion as Q, Matrix4 } from 'three'
-import { Match, defaultSettings, base } from '../tour/game.js'
+import { Match, defaultSettings, base, shot, hitShuttle, help } from '../tour/game.js'
 import { Swing } from '../tour/control.js'
 import { sample, CHANNELS, rate as sampling } from '../tour/stroke-model.js'
 
@@ -49,8 +49,10 @@ export function makePlayer(seed, alien = false) {
 }
 // One stroke at an incoming shuttle: `pose(t)` moves the racket and the body,
 // with t in seconds from contact. `forced` fixes the lateral aim. `faked`
-// decides whether the body shows the other side.
-export function intend(p, f, pace, { forced, faked = p.r() < p.fake } = {}) {
+// decides whether the body shows the other side. With `skill`, the player has
+// learned where the racket sends the shuttle at that setting and turns the
+// face to suit. Without it they swing as the training data was made.
+export function intend(p, f, pace, { forced, faked = p.r() < p.fake, skill } = {}) {
   const { r, n } = p
   if (!f.guide || f.net) return null
   const at = Math.min(f.end - 0.05, f.guide.t + n() * 0.03), hit = f.at(at)
@@ -73,9 +75,30 @@ export function intend(p, f, pace, { forced, faked = p.r() < p.fake } = {}) {
   const back = hit.x < -0.1 && ry < 1.05
   const tilt = [n(), n(), n()], R = (kind === 'drop' ? 0.55 : 0.7) + 0.35 * r(), share = 0.72 + 0.2 * r()
   const wind = kind === 'drop' ? 0.25 + 0.4 * r() : 0.7 + 1.5 * r(), twist = n() * 0.35 * Math.min(1, speed / 10)
-  const off = [(r() - 0.5) * 0.12, (r() - 0.5) * 0.14]
+  const rise = ny, off = [(r() - 0.5) * 0.12, (r() - 0.5) * 0.14]
+  const natural = (a) => Math.asin(Math.max(-0.9, Math.min(0.9, a * 0.92)))
+  function learned(a) {
+    const aim = new V(), vel = new V(0.35 * a, vy, -1).normalize().multiplyScalar(speed)
+    let best = [natural(a), ny], least = Infinity
+    const attempt = (yaw, tilt) => {
+      const rise = ny + tilt, face = new V(Math.sin(yaw) * Math.cos(rise), Math.sin(rise), -Math.cos(yaw) * Math.cos(rise))
+      aim.copy(face).multiplyScalar(0.82 * Math.max(face.dot(vel), 0.3)).addScaledVector(vel, 0.18)
+      const o = shot(defaultSettings, { speed, nx: face.x, ny: face.y, vx: vel.x, vy: vel.y, off: 0 }, hit, () => 0.5),
+        f = hitShuttle(hit, o, aim, help(skill))
+      const lost = f.net || f.target.z < -6.5 || Math.abs(f.target.x) > 2.45
+      const cost = Math.abs(f.target.x - 2.3 * a) + 0.4 * Math.abs(tilt) + (lost ? 9 : 0)
+      if (cost < least) (least = cost), (best = [yaw, rise])
+    }
+    // First the height that works, then the side, then the height once more.
+    const lifts = [0, 0.12, 0.26, 0.42, -0.12]
+    for (const t of lifts) if (least > 5) attempt(natural(a) * 0.5, t)
+    const t = best[1] - ny
+    for (let i = -6; i <= 6; i++) attempt(i * 0.18, t)
+    if (least > 5) for (const t of lifts) attempt(best[0], t)
+    return best
+  }
   function plan(a) {
-    const yaw = Math.asin(Math.max(-0.9, Math.min(0.9, a * 0.92)))
+    const [yaw, ny] = skill === undefined ? [natural(a), rise] : learned(a)
     const normal = new V(Math.sin(yaw) * Math.cos(ny), Math.sin(ny), -Math.cos(yaw) * Math.cos(ny)).normalize()
     const vel = new V(0.35 * a + 0.12 * tilt[1], vy, -1).normalize().multiplyScalar(speed)
     const shaft = ry > 1.08 ? new V(0.15 + 0.3 * tilt[0], 1, 0.1) : ry > 0.72 ? new V(back ? -1 : 1, 0.35 + 0.3 * tilt[0], 0) : new V(back ? -0.7 : 0.7, -0.75, 0)
@@ -103,6 +126,8 @@ export function intend(p, f, pace, { forced, faked = p.r() < p.fake } = {}) {
   // What the body gives away. A fake shows the other side.
   const show = (faked ? -a : a), scale = () => Math.exp(n() * 0.35 * p.noise * 2), jit = () => n() * p.noise * 0.35
   const cue = { gaze: p.gaze * (show * scale() + jit()), free: p.free * (show * scale() + jit()), lean: p.lean * (show * scale() + jit()), prep: p.prep * (show * scale() + jit()), wild: show * scale() + jit(), alien: show * scale() + jit() }
+  // Beyond arm's reach the feet have to go too.
+  const walk = Math.sign(hit.x) * Math.max(0, 0.7 * Math.abs(hit.x) - 0.65)
   const wander = [n() * 0.04, n() * 0.06, n() * 0.04]
   const deep = (['clear', 'lift'].includes(kind) ? 1 : kind === 'drop' ? -1 : 0) * (faked ? -1 : 1)
   const w = [r() * 6, r() * 6, r() * 6]
@@ -122,7 +147,7 @@ export function intend(p, f, pace, { forced, faked = p.r() < p.fake } = {}) {
     // Head: mostly on the shuttle, sometimes with a glance at the target.
     const step = smooth(-0.5, 0, t), ramp = smooth(p.when, p.when + 0.2, t), glance = bump(p.gazeAt, p.gazeFor, t)
     const odd = (p.held ? smooth(p.wildAt - 0.1, p.wildAt + 0.1, t) : bump(p.wildAt, p.wildFor, t)) * cue.wild
-    body.at.x = p.x + p.wild[3] * 0.1 * odd + 0.3 * hit.x * step + 0.11 * cue.lean * ramp + 0.012 * Math.sin(t * 5 + w[0])
+    body.at.x = p.x + p.wild[3] * 0.1 * odd + (0.3 * hit.x + walk) * step + 0.11 * cue.lean * ramp + 0.012 * Math.sin(t * 5 + w[0])
     body.at.y = p.eye - (ry < 0.72 ? 0.16 * step : 0) + (ry > 1.08 ? 0.03 * step : 0) + p.wild[4] * 0.06 * odd + 0.006 * Math.sin(t * 7 + w[1])
     body.at.z = base + 0.06 + p.wild[5] * 0.08 * odd - 0.08 * step + 0.012 * Math.sin(t * 4 + w[2])
     const b = ball, d = Math.max(0.5, body.at.z - b.z)
@@ -149,7 +174,7 @@ export function intend(p, f, pace, { forced, faked = p.r() < p.fake } = {}) {
 // One stroke from start to contact, sampled the way the game samples a player.
 export function playStroke(p, g, swing, on, options) {
   const { r } = p, s = g.s
-  s.pace = p.pace; s.space = Math.floor(r() * 3); g.eye = p.eye
+  s.pace = p.pace; s.space = options?.space ?? Math.floor(r() * 3); g.eye = p.eye
   g.phase = 'ready'
   const f = g.compose(0, { x: (r() - 0.5) * 4, y: 1 + 1.5 * r(), z: -1.6 - 4 * r() }, false, r() < 0.15)
   const act = intend(p, f, [0.73, 0.88, 1][s.pace], options)

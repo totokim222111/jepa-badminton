@@ -2,7 +2,7 @@ import { clamp, mix } from '../src/flight.js'
 import { won } from '../src/rules.js'
 import { Reader } from './reader.js'
 import { rate as sampling } from './stroke-model.js'
-import { strike, arc, deliver, stray, settle, endRally, cork, launchSpeed, swingPower } from './shuttle.js'
+import { strike, arc, loose, range, paceFor, deliver, stray, settle, endRally, cork, depthLimit, launchSpeed, swingPower } from './shuttle.js'
 
 export const cast = ['chatjip', 'gemhwang', 'claude']
 export const base = 4.55
@@ -14,10 +14,10 @@ export const defaultSettings = {
   partner: 0,
   goal: 11,
   level: 0,
-  skill: 0.25,
+  skill: 0.5,
   hand: 0,
-  space: 0,
-  pace: 1,
+  space: 1,
+  pace: 2,
   balance: 1,
   weight: 1,
   shaft: 0,
@@ -26,7 +26,7 @@ export const defaultSettings = {
   size: 115,
   voice: 1,
   sound: 1,
-  guide: 1,
+  guide: 0,
   read: 1,
   theme: 0,
   grip: [
@@ -82,7 +82,7 @@ export function shot(s, stroke, hit, random, eye = eyeLevel) {
   const effort = speed * gear.power * (1 - 0.32 * edge)
   const power = clamp(swingPower(effort), 0.08, 1)
   const kind =
-    hit.y >= Math.max(1.42, 1.04 * eye) && speed > 4.5 && vy < 1.9 && ny < 0.31
+    hit.y >= Math.max(1.42, 1.04 * eye) && speed > 5.5 && vy < 1.9 && ny < 0.31
       ? 'smash'
       : speed < 2.65
         ? 'drop'
@@ -111,10 +111,37 @@ export function shot(s, stroke, hit, random, eye = eyeLevel) {
     gear,
   }
 }
-export function hitShuttle(from, o) {
-  return o.loft
+// How much the game bends a real swing towards a good shot. The room around the
+// frame is in metres, the turn in radians and the pace is a factor. A beginner
+// gets all of it. At the top a shot goes where the strings point.
+export const help = (skill) => ({
+  room: 0.092 * (0.015 / 0.092) ** skill,
+  turn: 1.2 * (0.1 / 1.2) ** skill,
+  pace: 4 * (1.12 / 4) ** skill,
+})
+// `aim` is the direction the strings sent the shuttle in. A stroke without one,
+// such as a trigger serve, is steered all the way.
+export function hitShuttle(from, o, aim, { turn, pace } = help(0)) {
+  const f = o.loft
     ? arc(from, o.target, cork, o.kind, o.loft)
     : strike(from, o.target, o.kind, o.launch, o.gap)
+  if (!aim) return f
+  const near = (want, real) => clamp(want, real - turn, real + turn)
+  const rise = Math.atan(f.slope),
+    side = Math.atan2(f.target.x - from.x, from.z - f.target.z)
+  const up = clamp(near(rise, Math.atan2(aim.y, Math.hypot(aim.x, aim.z))), -1.4, 1.4),
+    across = clamp(near(side, Math.atan2(aim.x, -aim.z)), -1.3, 1.3)
+  // The angle comes first. Then the pace that still lands it, within reason.
+  let speed = f.speed
+  if (up !== rise) {
+    const slope = Math.tan(up),
+      room = o.loft
+        ? Math.hypot(f.target.x - from.x, from.z - f.target.z)
+        : (depthLimit + from.z) / Math.cos(across)
+    speed = o.loft || range(from, o.launch, slope) > room ? paceFor(from, slope, room) : o.launch
+  }
+  speed = clamp(speed, o.launch / pace, o.launch * pace)
+  return up === rise && across === side && speed === f.speed ? f : loose(from, across, speed, Math.tan(up), o.kind)
 }
 export function feed(from, x, y, kind, power, depth = base - 0.72, span) {
   return deliver(from, x, y, kind, kind === 'smash' ? 28 + 40 * power : 20 + 17 * power, depth, span)
@@ -261,7 +288,7 @@ export class Match {
     o.spot = stroke.spot
     this.emit('contact', -1, o)
     this.ball = from
-    const f = hitShuttle(from, o)
+    const f = hitShuttle(from, o, stroke.aim, help(this.skill))
     this.nextSwing = this.clock + o.gear.recovery
     this.hits++
     if (o.grade === 2) this.clean++
@@ -416,8 +443,11 @@ export class Match {
     }
     const drill = this.mode === 2
     const teammate = !drill && !weak && this.mode === 1 && !serve && r() < 0.33
-    const span = [0.34, 0.62, 0.91][this.s.space] * (0.62 + 0.38 * skill) * (weak ? 0.5 : 1)
-    let x = teammate ? -this.sign * (1.53 + r() * 0.53) : (r() * 2 - 1) * span + 0.1 * this.sign
+    const wide = this.s.space === 2
+    const span = (wide ? 1.3 + 0.45 * skill : [0.34, 0.74][this.s.space] * (0.62 + 0.38 * skill)) * (weak ? 0.5 : 1)
+    // Wide means the corners: two or three steps to either side.
+    const place = (u) => (wide ? Math.sign(u) * (0.35 + 0.65 * Math.abs(u)) : u) * span
+    let x = teammate ? -this.sign * (1.53 + r() * 0.53) : place(r() * 2 - 1) + 0.1 * this.sign
     // A player leaning to one side leaves the other open.
     const off = !drill && !teammate && !serve && this.s.read && this.body?.look ? this.body.at.x : 0
     if (off * x > 0 && r() < clamp(Math.abs(off) * 2.4 - 0.15, 0, 0.75)) x = -x
@@ -437,6 +467,8 @@ export class Match {
               : r() < 0.48
                 ? 'clear'
                 : 'drive'
+    // Neither a smash nor a serve leaves time for the last step.
+    if (wide && (serve || kind === 'smash')) x *= 0.72
     const y = eye * { lift: 1.3, smash: 0.65, clear: 1.24, drop: 0.7, serve: 0.9, drive: 0.85 }[kind]
     const power = clamp((0.28 + 0.68 * skill) * style.power)
     const f = feed(from, x, y, kind, power, teammate ? 2.69 : base - 0.72, this.mode === 1 ? 2.95 : 2.5)

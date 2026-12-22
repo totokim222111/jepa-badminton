@@ -2,6 +2,8 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { venue } from '../src/venue.js'
+import { hall } from './hall.js'
+import { umpire, loadUmpire } from './umpire.js'
 import { makeBird } from '../src/view.js'
 import { makeRacket } from '../src/arms/racket.js'
 import { makeImpact } from '../src/impact.js'
@@ -11,16 +13,19 @@ import { Match, defaultSettings, base, eyeLevel } from './game.js'
 import { makeTrail, liveStrings, vibration } from './feel.js'
 import { pose, anchor, transform, applyGrip, solveGrip, buttonMenu, shape, Swing } from './control.js'
 import { Sound } from './sound.js'
-import { names, tr, layout, html, change } from './menu.js'
+import { names, tr, layout, change } from './menu.js'
 import { Cadence } from './cadence.js'
 import { spatial } from './panel.js'
-import { titleScreen } from './title.js'
+import { titlePage } from './title.js'
+import { opening } from './opening.js'
 
-const $ = (id) => document.getElementById(id)
 const s = structuredClone(defaultSettings),
-  storage = 'aerostrike-vr-3'
+  storage = 'aerostrike-vr-4'
 try {
-  Object.assign(s, JSON.parse(localStorage.getItem(storage) || '{}'))
+  const saved = localStorage.getItem(storage)
+  Object.assign(s, JSON.parse(saved || localStorage.getItem('aerostrike-vr-3') || '{}'))
+  // Settings from before these defaults changed keep everything else.
+  if (!saved) for (const k of ['space', 'pace', 'guide', 'skill']) s[k] = defaultSettings[k]
 } catch {}
 function save() {
   try {
@@ -55,7 +60,7 @@ function remember() {
 window.addEventListener('pagehide', remember)
 const sound = new Sound(s)
 const V = T.Vector3
-const canvas = $('court'),
+const canvas = document.getElementById('court'),
   renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
@@ -107,6 +112,9 @@ function batchBird(head) {
   )
 }
 batchBird(bird.head)
+// One size at every distance, or it grows as it flies away.
+const birdSize = 1.15
+bird.obj.scale.setScalar(birdSize)
 const trail = makeTrail(arena),
   strings = liveStrings(bat)
 const marker = new T.Mesh(
@@ -132,12 +140,14 @@ const ui = { page: 'lobby', data: null }
 let xrActive = false,
   needAnchor = false,
   active = false,
-  supported = false,
-  ready = false,
+  entering = false,
+  loading = false,
+  film = null,
   notice = '',
   featured = 0,
   returnTo = 'lobby',
-  shadow
+  shadow,
+  judge
 let lastTime = 0,
   elapsed = 0,
   frozen = false,
@@ -150,21 +160,14 @@ const raw = pose(),
   grip = pose(),
   swing = new Swing()
 const hands = [0, 1].map(() => ({ aim: pose(), pose: pose(), down: false, ray: null, tracked: false }))
-const aim = { x: 0.44, y: 0.36, until: 0, kind: 'drive', swung: -1 }
 const prev = new V(),
   direction = new V(),
   up = new V(0, 1, 0),
   lastFrames = []
 let footstep = 0,
-  noticeTimer,
   swishAt = 0,
   impactAt = -1,
   best = false
-function status(msg = '') {
-  clearTimeout(noticeTimer)
-  $('status').textContent = msg
-  if (msg) noticeTimer = setTimeout(() => ($('status').textContent = ''), 3900)
-}
 function pulse(strength, duration, i = s.hand) {
   const pad = hands[i].pad
   if (!pad) return
@@ -198,7 +201,7 @@ function event(type, a, b, edge) {
     thump(o)
     sound.strike(o.kind, o.power, o.grade, 1 + (s.tension - 24) * 0.017 - o.edge * 0.12, game.ball)
     strings.strike(o, swing.velocity, grip.q)
-    aim.swung = impactAt = elapsed
+    impactAt = elapsed
     return
   }
   if (type !== 'impact') return
@@ -229,6 +232,7 @@ function resize() {
   camera.updateProjectionMatrix()
 }
 function show(page, note = '', align = false) {
+  film?.stop()
   if (page && ['lobby', 'pause', 'over'].includes(page)) returnTo = page
   if (page) {
     cadence.break()
@@ -238,23 +242,14 @@ function show(page, note = '', align = false) {
   notice = note
   if (page !== 'calibrate') heldGrip = null
   featured = active ? game.lineup[0] : Math.max(0, s.opponent - 1)
-  ui.data = page ? layout(s, page, game, xrActive, supported, notice) : null
+  ui.data = page ? layout(s, page, game, notice) : null
   if (page === 'pause' || page === 'over') {
     const label = cadence.label(s.lang)
     if (label) ui.data.rows.splice(2, 0, { note: label })
   }
-  if (xrActive) {
-    $('shell').hidden = $('hud').hidden = true
-    panel.show(ui, head, align)
-  } else {
-    html(ui, s, featured)
-    for (const btn of document.querySelectorAll('[data-key="play"],[data-key="vr"]')) btn.disabled = !ready
-  }
-  $('poster').hidden = active || xrActive
+  if (xrActive) panel.show(ui, head, align)
   if (page === 'pause' || page === 'lobby') sound.stop()
   if (page) swing.valid = false
-  if (!ready) status(t('loading'))
-  aim.until = 0
 }
 function toggle() {
   const p = ui.page
@@ -277,12 +272,6 @@ function action(key, d = 0) {
       game.ready()
     }
     show(ui.page)
-    return
-  }
-  if (key.startsWith('mode:')) {
-    s.mode = +key[5]
-    save()
-    show('lobby')
     return
   }
   switch (key) {
@@ -310,15 +299,11 @@ function action(key, d = 0) {
       break
     case 'again':
     case 'play':
-      if (!ready) return
       active = true
       cadence.reset()
-      if (xrActive) xr.setFoveation(0.65)
+      xr.setFoveation(0.65)
       game.start()
       show('')
-      break
-    case 'vr':
-      enterXR()
       break
     case 'exit':
       xr.getSession()?.end()
@@ -354,67 +339,21 @@ function action(key, d = 0) {
       show(key)
   }
 }
-function bindUI() {
-  document.addEventListener('click', (e) => {
-    const btn = e.target.closest('button')
-    if (!btn) return
-    const { key, dir } = btn.dataset,
-      keyboard = e.detail === 0
-    action(key, Number(dir))
-    if (keyboard)
-      document.querySelector('[data-key="' + key + '"]' + (dir ? '[data-dir="' + dir + '"]' : ''))?.focus()
-  })
-  window.addEventListener('resize', resize)
-  window.addEventListener('keydown', (e) => {
-    if (e.repeat || xrActive) return
-    if (e.key === 'Escape') {
-      toggle()
-      return
-    }
-    if (e.code === 'Space' && !ui.page) {
-      e.preventDefault()
-      flatHit(false)
-    }
-  })
-  window.addEventListener('blur', () => {
-    if (!ui.page && !xrActive) show('pause')
-  })
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && !ui.page) show('pause')
-  })
-  canvas.addEventListener('contextmenu', (e) => e.preventDefault())
-  function point(e) {
-    aim.x = e.clientX / innerWidth
-    aim.y = e.clientY / innerHeight
-  }
-  canvas.addEventListener('pointermove', point)
-  canvas.addEventListener('pointerdown', (e) => {
-    if (xrActive || ui.page) return
-    point(e)
-    flatHit(e.button === 2 || e.shiftKey)
-  })
-}
-function flatHit(drop) {
-  if (!ready || ui.page) return
-  if (game.phase === 'ready' && !game.auto) {
-    game.serve({ nx: aim.x - 0.5, speed: drop ? 1 : 4 })
-    return
-  }
-  if (game.phase !== 'flight' || !game.incoming || game.partnerBall) return
-  aim.kind = drop ? 'drop' : aim.y < 0.32 ? 'smash' : aim.y > 0.66 ? 'clear' : 'drive'
-  aim.until = elapsed + 0.26
-  aim.swung = elapsed
-  sound.fx('swipe', 0.34)
-}
+// Straight from PRESS START: a session may only open from a press.
 async function enterXR() {
-  if (!ready || xrActive) return
+  if (xrActive || entering) return
+  entering = true
+  sound.unlock().catch(() => {})
+  film.prime()
   try {
     const session = await navigator.xr.requestSession('immersive-vr', {
       requiredFeatures: ['local-floor'],
       optionalFeatures: ['bounded-floor'],
     })
     session.addEventListener('visibilitychange', () => {
-      if (session.visibilityState !== 'visible' && !ui.page) show('pause')
+      const away = session.visibilityState !== 'visible'
+      film.hold(away)
+      if (away && !ui.page) show('pause')
     })
     await xr.setSession(session)
     sessionSpace = xr.getReferenceSpace()
@@ -426,11 +365,16 @@ async function enterXR() {
     needAnchor = true
     menuPressed = false
     lastTime = 0
+    // The trigger that pressed START may still be down. Wait for its release.
+    for (const h of hands) h.down = true
+    document.body.classList.add('vr')
     if (!ui.page) show('pause')
   } catch (e) {
-    status(t('unable'))
-    if (xr.getSession()) xr.getSession().end()
+    console.warn(e)
+    await xr.getSession()?.end()
+    title('unable')
   }
+  entering = false
 }
 function recenter() {
   needAnchor = true
@@ -448,7 +392,10 @@ xr.addEventListener('sessionend', () => {
   rig.quaternion.identity()
   rig.updateMatrixWorld(true)
   resize()
-  show(active ? (game.phase === 'over' ? 'over' : 'pause') : 'lobby')
+  const playing = active && game.phase !== 'over'
+  show(playing ? 'pause' : active ? 'over' : 'lobby')
+  document.body.classList.remove('vr')
+  title(playing ? 'resume' : 'start')
 })
 const gaze = new V(),
   body = { head: swing.head, normal: swing.normal, at: head.p, look: null, free: null }
@@ -463,7 +410,9 @@ function input(frame, dt, rawDT) {
     needAnchor = false
     transform(head, viewer.transform, rig)
     game.eye = clamp(head.p.y, 1.02, 1.92)
-    show(ui.page || 'pause', '', true)
+    if (film.playing) film.place(head)
+    else if (ui.page === 'opening') film.play(head, () => show('lobby'))
+    else show(ui.page || 'pause', '', true)
   }
   transform(head, viewer.transform, rig)
   // Standing, seated or short: shots arrive relative to the current eye level.
@@ -506,7 +455,8 @@ function input(frame, dt, rawDT) {
     const pressed = !!h.pad?.buttons[0]?.pressed
     if (pressed && !h.down) {
       const pick = picks[i]
-      if (ui.page === 'calibrate' && i === s.hand && hand.tracked) {
+      if (film.playing) show('lobby')
+      else if (ui.page === 'calibrate' && i === s.hand && hand.tracked) {
         heldGrip = { p: grip.p.clone(), q: grip.q.clone() }
         show('calibrate', 'grabbing')
       } else if (ui.page && pick) {
@@ -548,48 +498,6 @@ function input(frame, dt, rawDT) {
     }
   }
 }
-function desktop(dt) {
-  const menu = !active,
-    portrait = innerWidth <= 800 && innerHeight > innerWidth
-  camera.position.set(0, menu ? 1.35 : 1.76, menu ? 2.65 : base)
-  camera.rotation.set(menu ? -0.03 : -0.15, 0, 0)
-  camera.fov = menu ? (portrait ? 49 : 36) : portrait ? 86 : 73
-  camera.updateProjectionMatrix()
-  head.p.copy(camera.position)
-  head.q.copy(camera.quaternion)
-  if (menu) return
-  const reach = s.hand ? -1 : 1,
-    k = Math.sin(Math.PI * clamp((elapsed - aim.swung) / 0.31))
-  const x = game.incoming && game.phase === 'flight' ? game.ball.x : reach * 0.32
-  grip.p.set(x + reach * (0.14 - 0.22 * k), 1.12 + (1 - aim.y) * 0.16, base - 0.52 - 0.16 * k)
-  grip.q.setFromEuler(new T.Euler(-0.54 - 0.66 * k, (0.5 - aim.x) * 1.3, reach * (0.29 - 0.72 * k)))
-  swing.sync(grip, s, dt)
-  // No body on a flat screen. Only the racket can be read.
-  body.look = body.free = null
-  game.body = body
-  if (
-    !ui.page &&
-    aim.until >= elapsed &&
-    game.incoming &&
-    game.phase === 'flight' &&
-    !game.partnerBall &&
-    game.ball.z > base - 1.28 &&
-    game.ball.z < base + 0.09
-  ) {
-    const power = aim.kind === 'smash' ? 17 : aim.kind === 'drop' ? 1.6 : 8
-    if (
-      game.swing({
-        nx: (aim.x - 0.5) * 1.96,
-        ny: aim.kind === 'clear' ? 0.46 : 0,
-        speed: power,
-        vx: 0,
-        vy: aim.kind === 'smash' ? -4 : 0,
-        off: Math.abs(game.ball.z - base + 0.72) * 0.95,
-      })
-    )
-      aim.until = 0
-  }
-}
 function hud() {
   const g = game,
     voice = sound.busy,
@@ -606,9 +514,7 @@ function hud() {
   if (g.phase === 'ready')
     hint = g.auto
       ? t(g.waiting ? 'waiting' : 'wait')
-      : xrActive
-        ? t('트리거 또는 스윙으로 서브|Trigger or swing to serve')
-        : t('클릭 · 탭으로 서브|Click or tap to serve')
+      : t('트리거 또는 스윙으로 서브|Trigger or swing to serve')
   if (g.phase === 'point')
     hint = t(g.message) + '  ·  ' + (drill ? t('rally') + ' ' + g.count : t(g.winner ? 'lost' : 'point'))
   if (g.phase === 'flight' && g.incoming) {
@@ -616,99 +522,82 @@ function hud() {
     else if (g.flight.chance) hint = t('chance')
     else if (s.guide && g.flight.guide && g.ball.z > base - 1.96) hint = t('swing')
   }
-  if (xrActive) panel.status(score, hint || stat, sub)
-  else
-    for (const [id, text] of Object.entries({ score, hint, caption: sub, stat }))
-      if ($(id).textContent !== text) $(id).textContent = text
+  panel.status(score, hint || stat, sub)
 }
 const lobby = { x: 0, z: 0, vx: 0, vz: 0 }
 function render(dt) {
-  const lobbyView = !active && !xrActive
-  arena.visible = !lobbyView
-  bat.visible = !lobbyView && (!xrActive || hands[s.hand].tracked)
-  for (const a of actors) {
-    a.group.visible = false
-    a.group.scale.setScalar(1)
+  bat.visible = hands[s.hand].tracked
+  for (const a of actors) a.group.visible = false
+  film?.draw()
+  shape(bat, s)
+  bat.position.copy(grip.p)
+  bat.quaternion.copy(grip.q)
+  strings.draw(dt)
+
+  const g = game,
+    b = g.ball
+  bird.obj.visible = active && !ui.page
+  const moving = g.phase === 'flight' || g.phase === 'point'
+  if (moving && Math.hypot(b.vx, b.vy, b.vz) > 0.35) {
+    direction.set(-b.vx, -b.vy, -b.vz).normalize()
+    bird.obj.quaternion.setFromUnitVectors(up, direction)
+    if (g.phase === 'flight') bird.head.rotation.y = elapsed * 47
+  } else if (!moving) bird.obj.quaternion.identity()
+  bird.obj.position.copy(b)
+  if (bird.obj.visible) trail.draw(g, head.p, birdSize)
+  else trail.mesh.visible = false
+  // No ring on a ball that is going out. Reading it is part of the rally.
+  const target = g.phase === 'flight' && g.incoming && !g.partnerBall && g.flight.guide
+  marker.visible = active && !ui.page && !!s.guide && !!target
+  cue.visible = false
+  if (marker.visible) {
+    const wait = (target.t - g.t) / g.rate
+    marker.position.set(target.x, target.y, target.z)
+    cue.visible = wait > 0 && wait < 0.55
+    cue.position.copy(marker.position)
+    cue.scale.setScalar(1 + Math.max(0, wait) * 1.5)
+    marker.material.color.setHex(g.flight.chance ? 0xffcf5a : 0x68ffcf)
+    cue.material.color.copy(marker.material.color)
+    cue.material.opacity = 0.85 * clamp((0.55 - wait) * 4)
+    marker.material.opacity = clamp((base - b.z - 0.45) * 0.65, 0.18, 0.72)
   }
-  if (lobbyView) {
-    const dy = camera.position.z * Math.tan((camera.fov * Math.PI) / 360)
-    const mobile = innerWidth <= 800 && innerHeight > innerWidth
-    lobby.x = dy * camera.aspect * (mobile ? 0.26 : 0.46)
+  pad.visible = marker.visible
+  pad.position.set(marker.position.x, 0.012, marker.position.z)
+  shadow?.setVisible(active)
+  if (!active && ui.page === 'lobby' && s.opponent) {
+    lobby.x = s.hand ? 1.71 : -1.71
+    lobby.z = base - 2.54
     actors[featured].detail(0)
     actors[featured].draw(lobby, null, 0, elapsed, dt, 0, true)
-    actors[featured].group.position.y = mobile ? 0.5 : 0.145
-    actors[featured].group.scale.setScalar(mobile ? 0.91 : 1)
-  } else {
-    shape(bat, s)
-    bat.position.copy(grip.p)
-    bat.quaternion.copy(grip.q)
-    strings.draw(dt)
-
-    const g = game,
-      b = g.ball
-    bird.obj.visible = active && !ui.page
-    const moving = g.phase === 'flight' || g.phase === 'point'
-    if (moving && Math.hypot(b.vx, b.vy, b.vz) > 0.35) {
-      direction.set(-b.vx, -b.vy, -b.vz).normalize()
-      bird.obj.quaternion.setFromUnitVectors(up, direction)
-      if (g.phase === 'flight') bird.head.rotation.y = elapsed * 47
-    } else if (!moving) bird.obj.quaternion.identity()
-    const far = 1.15 + clamp((base - b.z - 1) / 7) * 1.85
-    bird.obj.position.copy(b)
-    bird.obj.scale.setScalar(far)
-    if (bird.obj.visible) trail.draw(g, xrActive ? head.p : camera.position, far)
-    else trail.mesh.visible = false
-    // No ring on a ball that is going out. Reading it is part of the rally.
-    const target = g.phase === 'flight' && g.incoming && !g.partnerBall && g.flight.guide
-    marker.visible = active && !ui.page && !!s.guide && !!target
-    cue.visible = false
-    if (marker.visible) {
-      const wait = (target.t - g.t) / g.rate
-      marker.position.set(target.x, target.y, target.z)
-      cue.visible = wait > 0 && wait < 0.55
-      cue.position.copy(marker.position)
-      cue.scale.setScalar(1 + Math.max(0, wait) * 1.5)
-      marker.material.color.setHex(g.flight.chance ? 0xffcf5a : 0x68ffcf)
-      cue.material.color.copy(marker.material.color)
-      cue.material.opacity = 0.85 * clamp((0.55 - wait) * 4)
-      marker.material.opacity = clamp((base - b.z - 0.45) * 0.65, 0.18, 0.72)
-    }
-    pad.visible = marker.visible
-    pad.position.set(marker.position.x, 0.012, marker.position.z)
-    shadow?.setVisible(active)
-    if (xrActive && !active && ui.page === 'lobby' && s.opponent) {
-      lobby.x = s.hand ? 1.71 : -1.71
-      lobby.z = base - 2.54
-      actors[featured].detail(0)
-      actors[featured].draw(lobby, null, 0, elapsed, dt, 0, true)
-      actors[featured].group.rotation.y = s.hand ? -0.46 : 0.46
-      shadow.setVisible(true)
-      shadow.update([lobby], { x: 0, z: 0, y: 0, hidden: true })
-      lobby.z = 0
-    }
-    if (active) {
-      shadow.update(g.actors, b)
-      g.actors.forEach((a, i) => {
-        const athlete = actors[a.id]
-        // Stable roles avoid switching topology mid-stroke as players move.
-        // Only the distant pair need reduced detail at normal cadence.
-        const level = i === 2 ? (cadence.pressure ? 1 : 0) : (cadence.pressure ? 3 : 2)
-        athlete.detail(xrActive && g.mode === 1 ? level : 0)
-        if (athlete.resolved === a || (ui.page && athlete.shown === a)) {
-          athlete.resolved = null
-          athlete.group.visible = true
-        } else athlete.draw(a, g, i, elapsed, dt, sound.mouth(a.id), false, xrActive)
-        athlete.shown = a
-      })
-      // Repainting the board uploads a texture. Keep it off the contact frame.
-      if (!ui.page && elapsed - impactAt > 0.03) hud()
-    }
-    burst.draw(dt, camera)
+    actors[featured].group.rotation.y = s.hand ? -0.46 : 0.46
+    shadow.setVisible(true)
+    shadow.update([lobby], { x: 0, z: 0, y: 0, hidden: true })
+    lobby.z = 0
   }
+  if (active) {
+    shadow.update(g.actors, b)
+    g.actors.forEach((a, i) => {
+      const athlete = actors[a.id]
+      // Stable roles avoid switching topology mid-stroke as players move.
+      // Only the distant pair need reduced detail at normal cadence.
+      const level = i === 2 ? (cadence.pressure ? 1 : 0) : (cadence.pressure ? 3 : 2)
+      athlete.detail(g.mode === 1 ? level : 0)
+      if (athlete.resolved === a || (ui.page && athlete.shown === a)) {
+        athlete.resolved = null
+        athlete.group.visible = true
+      } else athlete.draw(a, g, i, elapsed, dt, sound.mouth(a.id), false, true)
+      athlete.shown = a
+    })
+    // Repainting the board uploads a texture. Keep it off the contact frame.
+    if (!ui.page && elapsed - impactAt > 0.03) hud()
+  }
+  judge?.update(dt, active ? game : null, head.p)
+  burst.draw(dt, camera)
   renderer.render(scene, camera)
 }
 function frame(ms, xrf) {
-  if (!ready || frozen) return
+  // Nothing runs behind the flat title page.
+  if (!xrActive || frozen) return
   const rawDT = lastTime ? (ms - lastTime) / 1000 : 1 / 72,
     dt = clamp(rawDT, 0.001, 0.05)
   lastTime = ms
@@ -717,10 +606,9 @@ function frame(ms, xrf) {
     lastFrames.push(rawDT * 1000)
     if (lastFrames.length > 240) lastFrames.shift()
   }
-  if (xrActive) input(xrf, dt, rawDT)
-  else desktop(dt)
+  input(xrf, dt, rawDT)
   if (!ui.page && active) {
-    if (xrActive && cadence.sample(ms)) xr.setFoveation(cadence.pressure ? 0.9 : 0.65)
+    if (cadence.sample(ms)) xr.setFoveation(cadence.pressure ? 0.9 : 0.65)
     prev.copy(game.ball)
     sound.listen(head.p, head.q)
     const flight = game.flight,
@@ -728,7 +616,7 @@ function frame(ms, xrf) {
     game.tick(dt)
     if (game.incoming && !game.partnerBall && flight === game.flight && game.last === 'smash')
       if (prev.z < base - 0.2 && game.ball.z >= base - 0.2) sound.fx('pass', 0.55, 1, game.ball)
-    if (xrActive && swing.valid && flight === game.flight && phase === game.phase) swing.sweep(game, prev, dt)
+    if (swing.valid && flight === game.flight && phase === game.phase) swing.sweep(game, prev, dt)
     if (game.actors.some((a) => Math.hypot(a.vx, a.vz) > 2.6) && elapsed > footstep) {
       sound.fx('foot', 0.23)
       footstep = elapsed + 0.28
@@ -737,24 +625,33 @@ function frame(ms, xrf) {
   render(dt)
 }
 async function boot() {
-  bindUI()
+  window.addEventListener('resize', resize)
   resize()
   show('lobby')
-  const support = navigator.xr?.isSessionSupported('immersive-vr').catch(() => false)
-  const [tex, players] = await Promise.all([
-    new T.TextureLoader().loadAsync('/src/arena.png'),
+  film = opening(scene, s)
+  const [tex, players, cat] = await Promise.all([
+    new T.TextureLoader().loadAsync('/assets/arena/stands.webp'),
     loadCast(renderer),
+    // The match goes on without an umpire.
+    loadUmpire().catch(() => null),
+    // The panels are drawn on canvases, which do not wait for a web font.
+    document.fonts.load('italic 48px Barlow').catch(() => {}),
   ])
   actors.push(...players)
   // Resolve the same pose used for this rendered frame before awarding an AI return.
   game.contactCheck = (a, i, dt) => {
     const athlete = actors[a.id]
-    athlete.draw(a, game, i, elapsed, dt, sound.mouth(a.id), false, xrActive)
+    athlete.draw(a, game, i, elapsed, dt, sound.mouth(a.id), false, true)
     athlete.resolved = a
     return athlete.onStrings()
   }
-  supported = !!(await support)
-  shadow = venue(arena, tex, true, true)
+  shadow = venue(arena, hall(tex), true, true)
+  if (cat?.material.map) {
+    judge = umpire(cat)
+    arena.add(judge.mesh)
+    // Not in view at the start. Upload now, not when the player first looks left.
+    renderer.initTexture(judge.mesh.material.map)
+  }
   window.__applyCyberVenue(s.theme)
   const room = new RoomEnvironment(),
     pmrem = new T.PMREMGenerator(renderer)
@@ -797,11 +694,12 @@ async function boot() {
   for (const a of actors) a.detail(0)
   for (const a of actors) a.group.getObjectByName('Swing').visible = false
   render(0.01)
+  film.hide()
+  // On a PC headset the title art stays on the monitor, behind a clear canvas.
+  renderer.clear()
   canvas.style.visibility = ''
-  await new Promise((resolve) => requestAnimationFrame(resolve))
-  ready = true
-  status()
-  show(ui.page)
+  // Once a visit, and never in the way of a test.
+  if (!review || params.has('opening')) ui.page = 'opening'
   renderer.setAnimationLoop(frame)
   if (review)
     window.__qaHook = {
@@ -825,6 +723,10 @@ async function boot() {
       swing,
       strings,
       trail,
+      bird: bird.obj,
+      get umpire() {
+        return judge
+      },
       lastFrames,
       freeze: (v) => {
         frozen = v
@@ -839,13 +741,30 @@ async function boot() {
         render(0)
         camera.clearViewOffset()
       },
-      flatHit,
+      enter: enterXR,
+      get film() {
+        return film
+      },
     }
 }
-if (review && !params.has('title')) $('title').remove()
-else titleScreen({ english: s.lang === 1, quiet: () => !s.sound, done: () => ui.page && show(ui.page) })
-boot().catch((e) => {
-  console.error(e)
-  $('status').innerHTML = '<button>' + t('failed') + '</button>'
-  $('status').onclick = () => location.reload()
-})
+const title = titlePage(s, enterXR)
+// Without a headset there is nothing to load.
+async function open() {
+  if (loading) return
+  loading = true
+  if (review || (await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false))) {
+    title('loading')
+    try {
+      await boot()
+      title('start')
+    } catch (e) {
+      console.error(e)
+      title('failed')
+    }
+  } else {
+    title('headset')
+    loading = false
+  }
+}
+navigator.xr?.addEventListener?.('devicechange', open)
+open()
