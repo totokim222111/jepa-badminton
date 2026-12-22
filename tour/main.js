@@ -40,11 +40,19 @@ try {
   habits = JSON.parse(localStorage.getItem(memory) || 'null')
 } catch {}
 const game = new Match(s, event, rng, Array.isArray(habits) ? habits : [])
+// Called after every rally and on every way out. Headsets come off mid-match.
+// Nothing new means no write, so an idle tab cannot undo what another learned.
+const taught = () => game.reader.habits.reduce((n, h) => n + h.n, 0)
+let kept = taught()
 function remember() {
+  const n = taught()
+  if (n === kept) return
   try {
     localStorage.setItem(memory, JSON.stringify(game.reader.habits.map((h) => h.save())))
+    kept = n
   } catch {}
 }
+window.addEventListener('pagehide', remember)
 const sound = new Sound(s)
 const V = T.Vector3
 const canvas = $('court'),
@@ -177,14 +185,12 @@ function thump(o) {
 }
 function event(type, a, b, edge) {
   if (type === 'voice') sound.say(a, b)
+  if (type === 'rest') remember()
   if (type === 'point') {
     sound.fx(game.message === 'netFault' ? 'cord' : 'land', 0.63, 1, game.ball)
     save()
     sound.fx(a ? 'gasp' : 'cheer', 0.43)
-    if (b) {
-      remember()
-      show('over')
-    }
+    if (b) show('over')
   }
   if (type === 'contact') {
     // First on the timeline: the hand and the ear. The flight is solved after.
@@ -224,7 +230,10 @@ function resize() {
 }
 function show(page, note = '', align = false) {
   if (page && ['lobby', 'pause', 'over'].includes(page)) returnTo = page
-  if (page) cadence.break()
+  if (page) {
+    cadence.break()
+    remember()
+  }
   ui.page = page
   notice = note
   if (page !== 'calibrate') heldGrip = null
@@ -295,7 +304,6 @@ function action(key, d = 0) {
       break
     case 'end':
     case 'lobby':
-      if (active) remember()
       active = false
       game.phase = 'idle'
       show('lobby')

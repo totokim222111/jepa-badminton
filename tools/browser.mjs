@@ -260,6 +260,14 @@ try {
   await act('exit')
   await p.waitForFunction(() => __qaHook.ui.page === 'pause' && !__qaHook.renderer.xr.isPresenting)
   assert(report.swings.every((x) => x.hits > 0))
+  // Shots really played with a tracked controller were learned and kept.
+  report.learned = await p.evaluate(() => ({
+    game: __qaHook.game.reader.habits.map((h) => h.n),
+    stored: JSON.parse(localStorage.getItem('aerostrike-vr-habits'))?.map((h) => h.m[0]),
+  }))
+  console.log('learned', report.learned)
+  assert(report.learned.game.some((n) => n > 0))
+  assert.deepEqual(report.learned.stored, report.learned.game)
   assert(report.grip[0].some((v) => v !== 0))
   assert.equal(report.xr.eyes, 2)
   assert.deepEqual(errors, [])

@@ -469,6 +469,7 @@ export class Match {
     this.winner = team
     this.plan = null
     if (this.flight) this.ball = endRally(this.ball, this.flight.net)
+    this.emit('rest')
     if (this.mode === 2) {
       this.score[0] = this.hits
       this.score[1]++
