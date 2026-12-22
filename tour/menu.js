@@ -37,6 +37,14 @@ export const terms = {
   voice: '캐릭터 음성|Voices',
   sound: '효과음|Effects',
   guide: '타점 안내|Hit guide',
+  read: '몸짓 읽기|Reads my moves',
+  forget: '버릇 기억 지우기|Forget my habits',
+  forgetAsk: '상대들이 익힌 내 버릇이 모두 사라집니다. 한 번 더 누르면 지웁니다.|Every rival forgets your habits. Press again to confirm.',
+  forgot: '버릇 기억을 지웠습니다.|Your habits are forgotten.',
+  waiting: '손을 내리고 코트를 보면 서브해요|Lower your hand and face the court',
+  fooled: '속였다!|Sold the fake!',
+  tricks: '속임|Fakes',
+  known: '읽힘|Read',
   theme: '코트|Court',
   reset: '기본값|Reset',
   grabbing: '손을 옮긴 뒤 트리거를 놓으세요.|Move your hand, then release the trigger.',
@@ -179,7 +187,9 @@ export function layout(s, page, g, xr, supported, notice) {
     note('손을 손잡이에 맞춘 뒤 놓으세요.|Align your hand with the grip, then release.')
     action('cancel')
   } else if (page === 'setup') {
-    fields('space', 'pace', 'theme', 'voice', 'sound', 'guide')
+    fields('space', 'pace', 'theme', 'voice', 'sound', 'guide', 'read')
+    if (notice) note(notice)
+    action('forget')
     action('back', 'lang', 'reset')
   } else if (page === 'pause') {
     note(
@@ -212,6 +222,7 @@ export function layout(s, page, g, xr, supported, notice) {
           Math.round(Math.max(s.record || 0, g.top)) +
           ' km/h'
       )
+    if (g.fakes + g.reads) note(t('tricks') + '  ' + g.fakes + '     ' + t('known') + '  ' + g.reads)
     action('again', 'lobby')
   } else {
     note('주변을 비우고 스트랩을 착용하세요.|Clear your play space and secure the straps.')

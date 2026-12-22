@@ -32,8 +32,19 @@ let seed = 477
 const rng = () =>
   review ? (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296 : Math.random()
 const t = (k) => tr(s, k)
-const game = new Match(s, event, rng),
-  sound = new Sound(s)
+// What each rival remembers about this player. It never leaves the browser.
+const memory = 'aerostrike-vr-habits'
+let habits
+try {
+  habits = JSON.parse(localStorage.getItem(memory) || 'null')
+} catch {}
+const game = new Match(s, event, rng, Array.isArray(habits) ? habits : [])
+function remember() {
+  try {
+    localStorage.setItem(memory, JSON.stringify(game.reader.habits.map((h) => h.save())))
+  } catch {}
+}
+const sound = new Sound(s)
 const V = T.Vector3
 const canvas = $('court'),
   renderer = new T.WebGLRenderer({
@@ -169,7 +180,10 @@ function event(type, a, b, edge) {
     sound.fx(game.message === 'netFault' ? 'cord' : 'land', 0.63, 1, game.ball)
     save()
     sound.fx(a ? 'gasp' : 'cheer', 0.43)
-    if (b) show('over')
+    if (b) {
+      remember()
+      show('over')
+    }
   }
   if (type === 'contact') {
     // First on the timeline: the hand and the ear. The flight is solved after.
@@ -280,6 +294,7 @@ function action(key, d = 0) {
       break
     case 'end':
     case 'lobby':
+      if (active) remember()
       active = false
       game.phase = 'idle'
       show('lobby')
@@ -305,12 +320,21 @@ function action(key, d = 0) {
     case 'cancel':
       show('fit')
       break
+    case 'forget':
+      if (notice !== 'forgetAsk') {
+        show('setup', 'forgetAsk')
+        break
+      }
+      for (const h of game.reader.habits) h.clear()
+      remember()
+      show('setup', 'forgot')
+      break
     case 'reset': {
       if (ui.page === 'fit') s.grip[s.hand] = [0, 0, 0, 0, 0, 0]
       else
         for (const k of ui.page === 'gear'
           ? ['weight', 'balance', 'shaft', 'length', 'size', 'tension']
-          : ['space', 'pace', 'theme', 'sound', 'voice', 'guide', 'skill'])
+          : ['space', 'pace', 'theme', 'sound', 'voice', 'guide', 'read', 'skill'])
           s[k] = defaultSettings[k]
       window.__applyCyberVenue?.(s.theme)
       save()
@@ -417,6 +441,8 @@ xr.addEventListener('sessionend', () => {
   resize()
   show(active ? (game.phase === 'over' ? 'over' : 'pause') : 'lobby')
 })
+const gaze = new V(),
+  body = { head: swing.head, normal: swing.normal, at: head.p, look: null, free: null }
 function input(frame, dt, rawDT) {
   if (!frame || !sessionSpace) return
   const viewer = frame.getViewerPose(sessionSpace)
@@ -498,6 +524,12 @@ function input(frame, dt, rawDT) {
     grip.p.copy(heldGrip.p)
     grip.q.copy(heldGrip.q)
   }
+  // Everything a rival across the net could see of the player. Quest 2 has
+  // no eye tracking, so the gaze is the direction of the head.
+  const other = hands[s.hand ^ 1]
+  body.look = gaze.set(0, 0, -1).applyQuaternion(head.q)
+  body.free = other.tracked ? other.pose.p : null
+  game.body = hand.tracked ? body : null
   if (hand.tracked && !ui.page) {
     swing.sync(grip, s, rawDT)
     const speed = swing.velocity.length()
@@ -523,13 +555,9 @@ function desktop(dt) {
   grip.p.set(x + reach * (0.14 - 0.22 * k), 1.12 + (1 - aim.y) * 0.16, base - 0.52 - 0.16 * k)
   grip.q.setFromEuler(new T.Euler(-0.54 - 0.66 * k, (0.5 - aim.x) * 1.3, reach * (0.29 - 0.72 * k)))
   swing.sync(grip, s, dt)
-  if (!ui.page && game.incoming && game.phase === 'flight' && game.t > 0) {
-    swing.age += dt
-    if (swing.age >= 1 / 36) {
-      swing.age %= 1 / 36
-      game.observe(swing.head, swing.normal)
-    }
-  }
+  // No body on a flat screen. Only the racket can be read.
+  body.look = body.free = null
+  game.body = body
   if (
     !ui.page &&
     aim.until >= elapsed &&
@@ -560,7 +588,7 @@ function hud() {
   const score = drill
     ? t('returns') + ' ' + g.hits + '   ' + t('feeds') + ' ' + g.score[1]
     : t(g.mode === 1 ? 'pair' : 'single') + '   ' + g.score.join('  –  ') + '   / ' + g.goal
-  const mark = best ? 'newBest' : g.grade === 2 ? 'clean' : g.grade === 0 ? 'edge' : ''
+  const mark = best ? 'newBest' : g.tell || (g.grade === 2 ? 'clean' : g.grade === 0 ? 'edge' : '')
   const stat = g.last
     ? t(g.last) + '  ' + Math.round(g.speed) + ' km/h' + (mark ? '  ·  ' + t(mark) : '')
     : ''
@@ -568,7 +596,7 @@ function hud() {
   let hint = ''
   if (g.phase === 'ready')
     hint = g.auto
-      ? t('wait')
+      ? t(g.waiting ? 'waiting' : 'wait')
       : xrActive
         ? t('트리거 또는 스윙으로 서브|Trigger or swing to serve')
         : t('클릭 · 탭으로 서브|Click or tap to serve')

@@ -327,7 +327,11 @@ export function actor(root, id) {
     const lean = menu
       ? 0.015
       : 0.19 + 0.14 * run + 0.34 * lunge - 0.25 * attack + 0.23 * through + 0.13 * loss - 0.1 * win
-    const roll = menu ? 0 : -side * (0.19 * lunge + 0.112 * active) + 0.13 * attack - 0.12 * through
+    // Weight goes to the side this rival is betting on. After a fake it is
+    // still there while the shuttle flies the other way.
+    const bet = menu ? 0 : (state.lean || 0) * sign * (1 - active)
+    const caught = menu || !state.slip ? 0 : windowed(0.02, 0.1, 0.24, 0.5, g.clock - state.slip.at) * (1 - active)
+    const roll = menu ? 0 : -side * (0.19 * lunge + 0.112 * active) + 0.13 * attack - 0.12 * through - 0.13 * bet
     const scissor = over ? windowed(-0.17, -0.06, 0.2, 0.47, t) : 0
     const swingSide = over ? 0.19 * load - 0.43 * scissor : low ? side * 0.36 * lunge : side * 0.12 * active
     const stance = menu ? 0.139 : [0.219, 0.212, 0.244][id]
@@ -344,12 +348,13 @@ export function actor(root, id) {
     )
     const localX = menu
       ? 0.028 * shift
-      : side * (0.141 * lunge + 0.044 * active) + 0.028 * run * Math.sin(stride)
+      : 0.085 * bet + side * (0.141 * lunge + 0.044 * active) + 0.028 * run * Math.sin(stride)
     const localZ = menu ? 0 : 0.114 * lunge + 0.05 * release - 0.044 * load
     const jump = air + split + (id === 1 ? 0.067 : 0) * win * win
     let rootHeight = menu
       ? -0.024
       : -[0.084, 0.079, 0.111][id] - 0.155 * lunge - 0.078 * load - 0.74 * land + 0.052 * attack
+    rootHeight -= 0.03 * Math.abs(bet) + 0.045 * caught
     rootHeight += 0.006 * breath + 0.018 * run * Math.sin(2 * stride)
     // Keep both soles planted at full extension. Lower the pelvis for wide steps.
     for (let i = 0; i < 2; i++) {
@@ -370,7 +375,7 @@ export function actor(root, id) {
     // Eyes stay on the shuttle through shoulder rotation and racquet recovery.
     const preview = raw < 0.1 && raw > -0.45
     if (!menu) {
-      const b = g.ball
+      const b = g.waiting && g.body ? g.body.at : g.ball
       const lookX = preview ? contact.x : (b.x - state.x) * sign
       const lookZ = preview ? contact.z : (b.z - state.z) * sign
       const gaze = clamp(Math.atan2(lookX, Math.max(0.62, lookZ)), -0.65, 0.65)
@@ -510,7 +515,7 @@ export function actor(root, id) {
         I = m.morphTargetInfluences
       if (D.blink != null) I[D.blink] = blink
       if (D.aa != null) I[D.aa] = Math.max(mouth * 0.82, 0.15 * release)
-      if (D.oh != null) I[D.oh] = mouth * 0.21
+      if (D.oh != null) I[D.oh] = Math.max(mouth * 0.21, 0.55 * caught)
       if (D.joy != null) I[D.joy] = menu ? 0.04 : win * 0.62
       if (D.sorrow != null) I[D.sorrow] = 0.49 * loss
       if (D.angry != null) I[D.angry] = 0.28 * active

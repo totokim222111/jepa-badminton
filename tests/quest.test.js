@@ -6,8 +6,6 @@ import { applyGrip, solveGrip, pose, anchor, transform, Swing, buttonMenu, shape
 import { makeRacket } from '../src/arms/racket.js'
 import { change, layout } from '../tour/menu.js'
 import { Sound } from '../tour/sound.js'
-import { StrokeJEPA } from '../tour/stroke-model.js'
-import vector from './vector.json' with { type: 'json' }
 import models from '../docs/models.json' with { type: 'json' }
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -133,23 +131,7 @@ test('equipment changes impulse, recovery, precision and edge tolerance', () => 
   const returnError = (balance) => Math.abs(shot({ ...s, balance }, stroke, { y: 1.2 }, () => 0.9).target.x)
   assert(returnError(2) < returnError(0))
 })
-test('JEPA inference matches held-out PyTorch vector and moves the first step', () => {
-  const j = new StrokeJEPA().infer(vector.trace)
-  near(j.x, vector.out[0])
-  near(j.depth, vector.out[2])
-  near(j.tempo, vector.out[3])
-  const g = new Match({ ...defaults(), level: 3 })
-  g.start()
-  g.incoming = true
-  g.phase = 'flight'
-  for (let i = 0; i < 54; i += 9) {
-    const [x, y, z, u, v, w, bx, by, bz] = vector.trace.slice(i, i + 9)
-    g.ball = { x: bx, y: by, z: bz + base }
-    g.observe({ x, y, z: z + base }, { x: u, y: v, z: w })
-  }
-  assert(g.forecast)
-  g.move(0.016)
-  assert(g.actors[0].x * j.x > 0)
+test('automatic difficulty follows results', () => {
   assert(adapt(0.6, false, 1) < 0.6 && adapt(0.6, true, 8) > 0.6)
 })
 test('partner calls once and exclusively returns a wide feed; singles never use that call', () => {

@@ -185,8 +185,8 @@ test('the reply is solved before the frame on which the racket meets the shuttle
   const g = new Match(defaults({ level: 3 }), () => {}, half)
   g.start()
   g.serve({ speed: 6 })
-  g.tick(1 / 72)
-  assert(g.plan.reply?.frames.length > 20)
+  while (!g.plan.reply) g.tick(1 / 72)
+  assert((g.plan.p.t - g.t) / g.rate > 0.1 && g.plan.reply.frames.length > 20)
   const { reply, p } = g.plan
   while (g.count === 1 && g.phase === 'flight') g.tick(1 / 72)
   assert(g.flight === reply || g.flight.chance || g.flight.net || !g.flight.guide)

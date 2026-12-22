@@ -1,6 +1,7 @@
 import { clamp, mix } from '../src/flight.js'
 import { won } from '../src/rules.js'
-import { StrokeJEPA } from './stroke-model.js'
+import { Reader } from './reader.js'
+import { rate as sampling } from './stroke-model.js'
 import { strike, arc, deliver, stray, settle, endRally, cork, launchSpeed, swingPower } from './shuttle.js'
 
 export const cast = ['chatjip', 'gemhwang', 'claude']
@@ -26,16 +27,18 @@ export const defaultSettings = {
   voice: 1,
   sound: 1,
   guide: 1,
+  read: 1,
   theme: 0,
   grip: [
     [0, 0, 0, 0, 0, 0],
     [0, 0, 0, 0, 0, 0],
   ],
 }
+// `nerve` is how much of a guess a rival bets on before the shot is hit.
 export const styles = [
-  { smash: 0.42, drop: 0.38, speed: 1, reach: 1, power: 1 },
-  { smash: 0.86, drop: 0.13, speed: 1.03, reach: 0.91, power: 1.13 },
-  { smash: 0.17, drop: 0.25, speed: 1.12, reach: 1.13, power: 0.9 },
+  { smash: 0.42, drop: 0.38, speed: 1, reach: 1, power: 1, nerve: 0.85 },
+  { smash: 0.86, drop: 0.13, speed: 1.03, reach: 0.91, power: 1.13, nerve: 1.35 },
+  { smash: 0.17, drop: 0.25, speed: 1.12, reach: 1.13, power: 0.9, nerve: 0.45 },
 ]
 export function choose(s, random) {
   const ids = [0, 1, 2]
@@ -119,16 +122,19 @@ export function feed(from, x, y, kind, power, depth = base - 0.72, span) {
 export function adapt(skill, win, count) {
   return clamp(skill + (win ? 0.048 : -0.072) + (count >= 7 ? 0.014 : count <= 1 ? -0.018 : 0), 0.04, 0.97)
 }
-const home = (id, x, z) => ({ id, x, z, hx: x, hz: z, vx: 0, vz: 0, stride: 0, hit: null })
+const home = (id, x, z) => ({ id, x, z, hx: x, hz: z, vx: 0, vz: 0, stride: 0, hit: null, lean: 0 })
+const credit = 0.015
 const approach = (x, y, v) => x + clamp(y - x, -v, v)
 
 export class Match {
-  constructor(settings, emit = () => {}, random = Math.random) {
+  constructor(settings, emit = () => {}, random = Math.random, habits) {
     this.s = settings
     this.emit = emit
     this.rand = random
-    this.model = new StrokeJEPA()
-    this.samples = new Float32Array(54)
+    this.reader = new Reader(habits)
+    // Where the player's racket, head, gaze and free hand are right now.
+    this.body = null
+    this.sight = 0
     this.score = [0, 0]
     this.clock = 0
     this.phase = 'idle'
@@ -151,7 +157,7 @@ export class Match {
     this.clock = 0
     this.winner = -1
     this.side = [0, 0]
-    this.memory = [[], [], []]
+    this.fakes = this.reads = 0
     this.nextSwing = 0
     this.actors =
       this.mode === 1
@@ -182,13 +188,14 @@ export class Match {
     this.count = 0
     this.flight = null
     this.plan = null
-    this.forecast = null
-    this.inputCount = 0
+    this.reader.reset()
+    this.tell = ''
+    this.held = 0
     this.nextSwing = this.clock
     this.message = ''
     this.last = ''
     this.incoming = this.partnerBall = false
-    for (const a of this.actors) a.hit = null
+    for (const a of this.actors) a.hit = a.read = a.slip = null
     this.ball = { x: this.sign * 0.24, y: 1.14, z: base - 0.77 }
     this.auto = this.mode === 2 || this.server === 1 || (this.mode === 1 && this.side[0] === 1)
     if (this.auto) {
@@ -265,23 +272,59 @@ export class Match {
     if (stroke.rest) this.ball = f.at((this.t = Math.min(stroke.rest * this.rate, f.end * 0.4)))
     return true
   }
-  observe(h, n) {
-    if (!this.incoming || this.partnerBall || this.phase !== 'flight' || this.ball.z < 0.4) return
-    const data = this.samples,
-      b = this.ball
-    data.copyWithin(0, 9)
-    data.set([h.x, h.y, h.z - base, n.x, n.y, n.z, b.x, b.y, b.z - base], 45)
-    if (++this.inputCount < 6) return
-    const out = this.model.infer(data)
-    const a = this.actors[b.x > 0 && this.mode === 1 ? 1 : 0],
-      mem = this.memory[a.id]
-    const bias = mem.reduce((s, v) => s + v, 0) / Math.max(1, mem.length)
-    this.forecast = {
-      x: mix(out.x, bias, mem.length ? 0.22 : 0),
-      z: -out.depth,
-      confidence: clamp(0.84 - out.uncertainty, 0.1, 0.81),
-      tempo: out.tempo,
+  get rivals() {
+    return this.mode === 1 ? [0, 1] : [0]
+  }
+  // Watch the player at a fixed rate, whatever the headset is running at.
+  look(dt) {
+    const b = this.body
+    if (!b || !this.s.read) return
+    this.sight += dt
+    if (this.sight < 1 / sampling) return
+    this.sight %= 1 / sampling
+    this.reader.see(b, this.ball, base, this.eye, this.sign)
+    const p = this.phase === 'flight' && this.incoming && !this.partnerBall && this.flight.guide
+    if (!p || this.ball.z < 0.4) return
+    const ids = this.rivals.map((i) => this.actors[i].id)
+    this.reader.believe(ids, this.skill, p, (p.t - this.t) / this.rate, this.eye, this.sign)
+    for (const i of this.rivals) this.actors[i].read = this.reader.belief(i)
+  }
+  // Was the rival's guess right? A good guess starts them early. A fake leaves
+  // them moving the wrong way. `debt` is this player's usual balance of the
+  // two, so reading changes single shots and not the difficulty.
+  judge(f) {
+    const p = this.plan,
+      a = p && this.actors[p.i],
+      r = a?.read
+    if (r && p.i !== 2) {
+      const h = this.reader.habits[a.id],
+        bet = this.bet(a),
+        miss = Math.abs(f.target.x - r.x),
+        shock = bet * clamp(miss / 1.3 - 0.42, -0.42, 1),
+        saved = Math.hypot(p.tx - a.gx, p.tz - a.gz) - Math.hypot(p.tx - a.x, p.tz - a.z),
+        gain = saved / p.speed - 0.2 * shock
+      // A late start costs more than an early one gains, hence the small credit.
+      p.delay = Math.max(0.02, p.delay + 0.2 * shock + h.debt - credit)
+      h.debt += 0.08 * (clamp(gain, -0.2, 0.2) - h.debt)
+      // Only a real commitment to the wrong side counts as a fake sold.
+      if (bet > 0.2 && miss > 1 && (r.x - a.hx) * (f.target.x - a.hx) < 0) {
+        a.slip = { at: this.clock, x: r.x, z: r.z }
+        this.tell = 'fooled'
+        this.fakes++
+        if (this.rand() < 0.45) this.emit('voice', a.id, 'wow')
+      } else if (bet > 0.2 && miss < 0.5 && Math.abs(f.target.x - a.hx) > 0.7) {
+        this.tell = 'known'
+        this.reads++
+      }
     }
+    this.reader.learn(this.rivals.map((i) => this.actors[i].id), f.target, f.speed, this.sign)
+  }
+  // How far a rival commits to a guess. After losing ground to a few bad ones
+  // they stop biting and wait for the shot.
+  bet(a) {
+    if (!a.read) return 0
+    const burnt = clamp(1 + this.reader.habits[a.id].debt / (0.07 * styles[a.id].nerve ** 1.5), 0.15, 1)
+    return a.read.sure * styles[a.id].nerve * (0.55 + 0.45 * this.skill) * burnt
   }
   launch(f, index, edge = 0) {
     this.flight = f
@@ -303,13 +346,11 @@ export class Match {
     this.emit('impact', index, f, edge)
     this.plan = null
     if (!this.incoming || this.partnerBall) this.planReturn()
-    if (index === -1 && this.plan) {
-      const mem = this.memory[this.actors[this.plan.i].id]
-      mem.push(f.target.x)
-      if (mem.length > 16) mem.shift()
-    }
-    this.forecast = null
-    this.inputCount = 0
+    if (index === -1) {
+      if (f.kind !== 'serve') this.judge(f)
+    } else this.tell = ''
+    for (const a of this.actors) a.read = null
+    this.reader.reset()
   }
   planReturn() {
     const f = this.flight
@@ -376,7 +417,10 @@ export class Match {
     const drill = this.mode === 2
     const teammate = !drill && !weak && this.mode === 1 && !serve && r() < 0.33
     const span = [0.34, 0.62, 0.91][this.s.space] * (0.62 + 0.38 * skill) * (weak ? 0.5 : 1)
-    const x = teammate ? -this.sign * (1.53 + r() * 0.53) : (r() * 2 - 1) * span + 0.1 * this.sign
+    let x = teammate ? -this.sign * (1.53 + r() * 0.53) : (r() * 2 - 1) * span + 0.1 * this.sign
+    // A player leaning to one side leaves the other open.
+    const off = !drill && !teammate && !serve && this.s.read && this.body?.look ? this.body.at.x : 0
+    if (off * x > 0 && r() < clamp(Math.abs(off) * 2.4 - 0.15, 0, 0.75)) x = -x
     const high = from.y > 1.74
     const smash = high && r() < style.smash * (0.44 + 0.56 * skill)
     const drillType = this.s.drill || [2, 1, 3][(this.score[1] + this.count) % 3]
@@ -458,16 +502,20 @@ export class Match {
         x = plan.tx
         z = plan.tz
         speed = plan.speed
-      } else if (i !== 2 && this.forecast) {
-        const j = this.forecast,
-          k = j.confidence * this.skill
-        x += clamp(j.x - a.hx, -1.3, 1.3) * k
-        z += clamp(j.z - a.hz, -0.82, 0.82) * k
-        speed += j.tempo * k
       } else if (plan) {
-        x = a.x
+        // Sold a fake: the weight is already on the wrong foot.
+        const slip = a.slip && this.clock - a.slip.at < 0.4
+        x = slip ? a.slip.x : a.x
         z = a.z
+      } else if (i !== 2 && a.read) {
+        const k = this.bet(a)
+        x += clamp(a.read.x - a.hx, -1.4, 1.4) * k
+        z += clamp(a.read.z - a.hz, -0.9, 0.9) * k
+        speed += 1.6 * k
       }
+      // Shift the weight before the feet move.
+      const lean = plan ? (a.slip && this.clock - a.slip.at < 0.3 ? a.lean : 0) : a.read && i !== 2 ? clamp((a.read.x - a.x) * 1.2, -1, 1) * clamp(this.bet(a) * 1.8) : 0
+      a.lean += (lean - a.lean) * Math.min(1, dt * 11)
       if (this.mode === 1 && i < 2 && !plan && this.plan && this.plan.i < 2) {
         const side = this.plan.tx > 0 ? -1 : 1
         x = side * 1.26
@@ -485,15 +533,37 @@ export class Match {
       a.vz = approach(a.vz, dz * k, dt * 37)
       a.x += a.vx * dt
       a.z += a.vz * dt
+      // Where this rival would be without the guess.
+      if (a.read && !plan) {
+        const hx = a.hx - a.gx,
+          hz = a.hz - a.gz,
+          step = Math.min(1, (2.45 * dt) / Math.max(0.001, Math.hypot(hx, hz)))
+        a.gx += hx * step
+        a.gz += hz * step
+      } else {
+        a.gx = a.x
+        a.gz = a.z
+      }
       a.stride += Math.hypot(a.vx, a.vz) * dt * 5.2
     }
+  }
+  busy() {
+    const b = this.body
+    return !!b?.look && (b.look.z > -0.25 || (!!b.free && b.free.y > b.at.y + 0.12))
   }
   tick(dt) {
     if (this.phase === 'idle' || this.phase === 'over') return
     this.clock += dt
+    this.look(dt)
     this.move(dt)
     if (this.phase === 'ready') {
       if (this.auto) {
+        // Nobody serves at a player who is looking away or holding up a hand.
+        this.waiting = this.t < 1.05 && this.held < 9 && this.busy()
+        if (this.waiting) {
+          this.held += dt
+          return
+        }
         this.t += dt
         this.placeServe()
         if (this.t >= 1.32) this.returnBall(this.serving, true)
@@ -515,13 +585,15 @@ export class Match {
     this.t += dt * this.rate
     this.ball = f.at(Math.min(this.t, f.end))
     const p = this.plan
-    if (p && !p.reply) p.reply = this.compose(p.i, p.p)
+    // Decide late, on what the player is doing now, but not on the contact frame.
+    if (p && !p.reply && (p.p.t - this.t) / this.rate < 0.14) p.reply = this.compose(p.i, p.p)
     if (p && this.t >= p.p.t) {
       const a = this.actors[p.i],
         err = Math.hypot(a.x - p.tx, a.z - p.tz)
       // Keep the chosen stroke going through impact, even on a miss.
       a.hit = { at: this.clock, p: p.p, motion: p.motion }
       this.plan = null
+      p.reply ??= this.compose(p.i, p.p)
       if (err < p.reach && (!this.contactCheck || this.contactCheck(a, p.i, dt))) {
         const load = this.mode === 2 || p.i === 2 ? 0 : this.strain(p, err)
         const luck = this.rand(),

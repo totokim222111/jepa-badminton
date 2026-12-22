@@ -457,6 +457,17 @@ footer svg {
     font-size: 1.1rem;
   }
 }
+@media (max-height: 780px) and (min-height: 671px) and (orientation: landscape) {
+  .detail .row {
+    min-height: 40px;
+  }
+  .detail .row button {
+    height: 39px;
+  }
+  .detail .actions {
+    margin-top: 8px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none;

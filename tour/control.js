@@ -95,7 +95,6 @@ export class Swing {
     this.local = new V()
     this.b = new V()
     this.valid = false
-    this.age = 0
     this.peak = 0
   }
   // dt is real elapsed time. The game clock may be clamped after a hitch,
@@ -135,11 +134,6 @@ export class Swing {
     const s = game.s,
       b = game.ball,
       g = this.dims
-    this.age += dt
-    if (this.age >= 1 / 36) {
-      this.age %= 1 / 36
-      game.observe(this.head, this.normal)
-    }
     const speed = Math.max(this.velocity.length(), this.peak * 0.96),
       n = this.normal
     if (
