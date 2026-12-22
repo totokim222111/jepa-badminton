@@ -750,6 +750,8 @@ async function boot() {
     a.group.getObjectByName('Swing').visible = true
   }
   bat.position.set(0.24, 1.1, base - 0.62)
+  // Otherwise their first draw lands on the first hit.
+  trail.mesh.visible = cue.visible = true
   for (const level of [0, 1, 2, 3]) {
     for (const a of actors) a.detail(level)
     renderer.render(scene, camera)
