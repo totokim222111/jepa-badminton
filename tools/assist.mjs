@@ -5,9 +5,10 @@
 // tracking and flight. The errors are assumptions, not measured players.
 import { pathToFileURL } from 'node:url'
 import { Vector3 as V, Quaternion as Q, Matrix4 } from 'three'
-import { Match, defaultSettings, shot, hitShuttle, help, base } from '../tour/game.js'
+import { Match, defaultSettings, shot, hitShuttle, help, base, spec } from '../tour/game.js'
 import { Swing, pose } from '../tour/control.js'
 
+const reach = spec(defaultSettings, 10).head
 const lcg = (s) => () => (s = (Math.imul(1664525, s) + 1013904223) >>> 0) / 4294967296
 // place: metres across the face, time: seconds, face: degrees, pace: share of the speed.
 export const hands = {
@@ -67,7 +68,7 @@ export function trial(skill, hand, count, seed = 5) {
       g.t += 1 / 72
       g.ball = f.at(g.t)
       grip.q.copy(q)
-      grip.p.set(0, -0.456, 0).applyQuaternion(q).add(hit).add(across).addScaledVector(face, speed * Math.max(-0.1, Math.min(0.05, g.t - hit.t - late)))
+      grip.p.set(0, -reach, 0).applyQuaternion(q).add(hit).add(across).addScaledVector(face, speed * Math.max(-0.1, Math.min(0.05, g.t - hit.t - late)))
       swing.sync(grip, g.s, 1 / 72)
       done = swing.sweep(g, prev, 1 / 72)
     }

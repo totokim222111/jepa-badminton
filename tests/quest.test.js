@@ -80,7 +80,7 @@ test('left button 7, and Y/B alternatives, exclude Touch Pro pressure', () => {
 })
 test('visual string bed and collision radii agree at both limits', () => {
   const bat = makeRacket(true)
-  for (const length of [56, 67.5, 80])
+  for (const length of [56, 67.5, 80, 92])
     for (const size of [80, 115, 155]) {
       const s = { ...defaults(), size, length }
       shape(bat, s)

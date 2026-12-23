@@ -41,6 +41,8 @@ export const terms = {
   forgot: '버릇 기억을 지웠습니다.|Your habits are forgotten.',
   waiting: '손을 내리고 코트를 보면 서브해요|Lower your hand and face the court',
   fooled: '속였다!|Sold the fake!',
+  shaken: '자세가 흔들려요|Off balance',
+  spent: '상대가 지쳤어요|Running on empty',
   tricks: '속임|Fakes',
   known: '읽힘|Read',
   theme: '코트|Court',
@@ -99,7 +101,7 @@ const labels = {
 }
 const ranges = {
   goal: [5, 11, 15, 21],
-  length: [56, 80, 0.5, ' cm'],
+  length: [56, 92, 0.5, ' cm'],
   size: [80, 155, 5, '%'],
   tension: [20, 32, 1, ' lb'],
 }
@@ -223,6 +225,9 @@ export function layout(s, page, g, notice) {
     note('Y 또는 B로 일시 정지 · 정면 맞춤으로 코트 정렬|Y or B pauses. Recenter aligns the court.')
     note(
       '왼쪽 메뉴로 VR이 종료되면 다시 입장해 경기를 이어 가세요.|If the left menu button exits VR, re-enter to resume.'
+    )
+    note(
+      '점수판 위 막대는 상대의 체력. 몰아붙이거나 속이면 무너져요.|The bar over the score is your rival’s stamina. Press or fool them to break it.'
     )
     note(
       '라켓을 위로 열면 클리어, 살짝 치면 드롭, 높게 내려치면 스매시.|Open the face to clear, tap to drop, swing down high to smash.'

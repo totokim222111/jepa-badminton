@@ -22,8 +22,8 @@ export const defaultSettings = {
   weight: 1,
   shaft: 0,
   tension: 24,
-  length: 67.5,
-  size: 115,
+  length: 80,
+  size: 120,
   voice: 1,
   sound: 1,
   guide: 0,
@@ -143,13 +143,25 @@ export function hitShuttle(from, o, aim, { turn, pace } = help(0)) {
   speed = clamp(speed, o.launch / pace, o.launch * pace)
   return up === rise && across === side && speed === f.speed ? f : loose(from, across, speed, Math.tan(up), o.kind)
 }
+// A smash leaves the strings at 180 km/h for a rookie, 260 for a club player and
+// about 300 for a master who takes it high. Lower contact has to be slower to
+// stay in. Drag then takes most of it away, as on a real court.
+const pace = (kind, power) => (kind === 'smash' ? 24 + 78 * power : 20 + 20 * power)
 export function feed(from, x, y, kind, power, depth = base - 0.72, span) {
-  return deliver(from, x, y, kind, kind === 'smash' ? 28 + 40 * power : 20 + 17 * power, depth, span)
+  return deliver(from, x, y, kind, pace(kind, power), depth, span)
 }
 export function adapt(skill, win, count) {
   return clamp(skill + (win ? 0.048 : -0.072) + (count >= 7 ? 0.014 : count <= 1 ? -0.018 : 0), 0.04, 0.97)
 }
-const home = (id, x, z) => ({ id, x, z, hx: x, hz: z, vx: 0, vz: 0, stride: 0, hit: null, lean: 0 })
+// `gas` is stamina and lasts the match. `poise` is balance and is lost and won
+// back within a rally. Both run from 1 to 0.
+const home = (id, x, z) => ({ id, x, z, hx: x, hz: z, vx: 0, vz: 0, stride: 0, hit: null, lean: 0, sag: 0, gas: 1, poise: 1 })
+// How much of a hard ball gets through to a rival who is steady, and how much
+// more to one who is not. A rookie is troubled by every hard ball. A master
+// returns nearly all of them until the legs or the balance go.
+const exposed = (skill) => clamp(1.3 - 0.5 * skill - 1.15 * skill ** 4, 0.12, 1.3)
+const brittle = (skill) => 0.25 + 1.25 * skill ** 3
+const steady = (a) => a.poise * (0.7 + 0.3 * a.gas)
 const credit = 0.015
 const approach = (x, y, v) => x + clamp(y - x, -v, v)
 
@@ -188,17 +200,24 @@ export class Match {
     this.nextSwing = 0
     this.actors =
       this.mode === 1
-        ? [
-            home(this.lineup[0], -0.98, -4.37),
-            home(this.lineup[1], 1.06, -3.4),
-            home(this.lineup[2], s.hand ? 1.39 : -1.39, 2.32),
-          ]
+        ? this.stations.map(([x, z], i) => home(this.lineup[i], x, z))
         : [home(this.lineup[0], 0, -4.1)]
     this.ready()
     this.emit('voice', this.lineup[0], 'start')
   }
   get skill() {
     return [this.s.skill, 0.1, 0.5, 0.88][this.s.level]
+  }
+  // The partner plays near the level of the match, a little above a weak one.
+  get mate() {
+    return 0.22 + 0.55 * this.skill
+  }
+  get stations() {
+    return [
+      [-0.98, -4.37],
+      [1.06, -3.4],
+      [-1.39 * this.sign, 2.32],
+    ]
   }
   get sign() {
     return this.s.hand ? -1 : 1
@@ -222,7 +241,14 @@ export class Match {
     this.message = ''
     this.last = ''
     this.incoming = this.partnerBall = false
-    for (const a of this.actors) a.hit = a.read = a.slip = null
+    for (const [i, a] of this.actors.entries()) {
+      a.hit = a.read = a.slip = null
+      a.poise = 1
+      a.gas = Math.min(1, a.gas + 0.2)
+      if (this.mode === 1) [a.hx, a.hz] = this.stations[i]
+    }
+    this.front = this.called = false
+    this.streak = 0
     this.ball = { x: this.sign * 0.24, y: 1.14, z: base - 0.77 }
     this.auto = this.mode === 2 || this.server === 1 || (this.mode === 1 && this.side[0] === 1)
     if (this.auto) {
@@ -333,9 +359,18 @@ export class Match {
       // A late start costs more than an early one gains, hence the small credit.
       p.delay = Math.max(0.02, p.delay + 0.2 * shock + h.debt - credit)
       h.debt += 0.08 * (clamp(gain, -0.2, 0.2) - h.debt)
-      // Only a real commitment to the wrong side counts as a fake sold.
-      if (bet > 0.2 && miss > 1 && (r.x - a.hx) * (f.target.x - a.hx) < 0) {
-        a.slip = { at: this.clock, x: r.x, z: r.z }
+      // Only a real commitment to the wrong side counts as a fake sold, or one
+      // to the wrong length: a drop out of a smash swing and the other way round.
+      const across = miss > 1 && (r.x - a.hx) * (f.target.x - a.hx) < 0,
+        deep = Math.abs(f.target.z - r.z) > 1.9
+      if (bet > 0.2 && (across || deep)) {
+        a.slip = { at: this.clock, x: across ? r.x : a.x, z: deep ? clamp(r.z, -5.1, -2.4) : a.z }
+        // The better the player, the harder they had pushed off. A beginner
+        // barely had, and is in enough trouble without it.
+        const drive = this.skill ** 2
+        p.delay = Math.max(p.delay + (across ? 0 : 0.2 * bet * drive), 0.46 * drive)
+        a.poise = Math.max(0, a.poise - 0.15 - 0.62 * drive)
+        p.stretch += 0.5 * drive
         this.tell = 'fooled'
         this.fakes++
         if (this.rand() < 0.45) this.emit('voice', a.id, 'wow')
@@ -361,7 +396,8 @@ export class Match {
     this.count++
     this.best = Math.max(this.best, this.count)
     this.incoming = index === 0 || index === 1
-    this.partnerBall = this.incoming && this.mode === 1 && (f.guide || f.target).x * this.sign < -0.96
+    this.partnerBall =
+      this.incoming && this.mode === 1 && (f.teammate ?? (f.guide || f.target).x * this.sign < -0.96)
     this.last = f.kind
     this.speed = f.speed * 3.6
     if (index >= 0) {
@@ -373,11 +409,53 @@ export class Match {
     this.emit('impact', index, f, edge)
     this.plan = null
     if (!this.incoming || this.partnerBall) this.planReturn()
+    if (this.partnerBall && !this.plan) this.partnerBall = false
+    if (this.mode === 1) this.rotate(index, f)
     if (index === -1) {
       if (f.kind !== 'serve') this.judge(f)
-    } else this.tell = ''
+    } else {
+      const a = index < 2 && this.mode !== 2 && f.kind !== 'serve' ? this.actors[index] : null
+      this.tell = !a ? '' : a.poise < 0.4 ? 'shaken' : a.gas < 0.32 ? 'spent' : ''
+    }
     for (const a of this.actors) a.read = null
     this.reader.reset()
+  }
+  // Doubles. A side that hits down plays one behind the other, a side that
+  // hits up spreads out. The player holds the back, so the partner takes the
+  // net on the attack and the far half on defence.
+  rotate(index, f) {
+    const down = f.kind === 'smash' || f.kind === 'drop' || f.kind === 'drive',
+      place = (a, x, z) => {
+        a.hx = x
+        a.hz = z
+      }
+    const [a, b, mate] = this.actors
+    if (index === -1 || index === 2) {
+      if (f.kind !== 'serve') this.front = down
+      place(mate, (this.front ? -0.95 : -1.62) * this.sign, this.front ? 1.72 : 3.2)
+      // The rival without the ball covers what the other one leaves.
+      const p = this.plan
+      if (!p || p.i === 2) return
+      const one = this.actors[p.i],
+        two = p.i ? a : b
+      if (!down && p.tz < -3.5) place(two, p.tx * 0.3, -2.1)
+      else if (p.tz > -2.7) place(two, -p.tx * 0.25, -4.5)
+      else place(two, p.tx > one.hx * 0.5 && p.tx > 0 ? -1.26 : 1.26, -3.75)
+      return
+    }
+    const one = this.actors[index],
+      two = index ? a : b
+    if (!down) {
+      const side = one.x >= two.x ? 1 : -1
+      place(one, side * 1.3, -3.75)
+      place(two, -side * 1.3, -3.75)
+    } else if (one.z < -3) {
+      place(one, one.x * 0.35, -4.6)
+      place(two, clamp(f.target.x * 0.35, -0.8, 0.8), -2.1)
+    } else {
+      place(one, clamp(one.x * 0.6, -0.9, 0.9), -2.1)
+      place(two, one.x * -0.25, -4.5)
+    }
   }
   planReturn() {
     const f = this.flight
@@ -388,10 +466,14 @@ export class Match {
     for (const i of indices) {
       const a = this.actors[i],
         style = styles[a.id],
-        skill = partner ? 0.76 : this.skill
-      const aimHeight = a.id === 1 ? 2.27 : a.id === 2 ? 1.18 : 1.78
+        skill = partner ? this.mate : this.skill,
+        smash = f.kind === 'smash'
+      // Steadier players leave earlier, and push off harder for a smash.
+      const push = smash ? 1 + 0.5 * skill * skill : 1
+      // Good players take the shuttle early and high, where a smash has room.
+      const aimHeight = Math.min(2.27, [1.78, 2.27, 1.18][a.id] + 0.55 * skill * skill)
       const dir = partner ? -1 : 1
-      const delay = 0.25 - 0.175 * skill
+      const delay = (0.25 - 0.175 * skill) * (smash ? 1 - 0.4 * skill : 1) + 0.06 * (1 - a.gas)
       for (const p of f.frames) {
         if (p.t <= f.crossing || p.vy > 0 || p.y < 0.65 || p.y > 2.34) continue
         // The right racket arm is on local -X. Approach on the other foot for a backhand.
@@ -402,7 +484,7 @@ export class Match {
         const tx = p.x + dir * (high ? 0.32 : back ? -0.56 : low ? 0.81 : 0.55)
         const tz = p.z - dir * (high ? 0.36 : low ? 0.74 : 0.61)
         const dist = Math.hypot(tx - a.x, tz - a.z)
-        const speed = style.speed * (3.45 + skill * 3.35)
+        const speed = style.speed * (3.45 + skill * 3.35) * push * (0.8 + 0.2 * a.gas)
         const late = Math.max(0, dist - speed * Math.max(0, p.t / this.rate - delay))
         const cost =
           late * 2 +
@@ -421,11 +503,24 @@ export class Match {
             speed,
             reach: style.reach * (0.46 + skill * 0.33),
             skill,
+            dist,
           }
         }
       }
     }
-    if (partner && this.plan) this.emit('voice', this.actors[2].id, 'mine')
+    const p = this.plan
+    if (p) {
+      // A long run costs, and so does having to turn back on the way.
+      const a = this.actors[p.i],
+        v = Math.hypot(a.vx, a.vz),
+        turn = v > 0.6 && p.dist > 0.5 ? -((p.tx - a.x) * a.vx + (p.tz - a.z) * a.vz) / (v * p.dist) : 0
+      p.stretch = p.skill * (0.34 * clamp((p.dist - 1.2) / 2.4) + 0.3 * clamp(turn) * clamp(v / 3))
+    }
+    // One call a rally, and now and then another. More would be chatter.
+    if (partner && p && (!this.called || this.rand() < 0.2)) {
+      this.called = true
+      this.emit('voice', this.actors[2].id, 'mine')
+    }
   }
   // Choose and solve an AI shot. Called ahead of contact so that the frame
   // on which the racket meets the shuttle has no search left to do.
@@ -435,64 +530,142 @@ export class Match {
       skill = this.skill,
       r = this.rand,
       eye = this.eye
-    if (i === 2) {
-      const x = (r() - 0.5) * 4
-      return !serve && from.y > 1.7 && r() < style.smash
-        ? strike(from, { x, z: -4.6 }, 'smash', 57 * style.power, 0.1)
-        : arc(from, { x, z: -4.4 - r() * 1.6 }, cork, serve ? 'serve' : 'clear', serve ? 0.42 : 1.15)
-    }
+    if (i === 2) return this.assist(from, serve, weak)
     const drill = this.mode === 2
-    const teammate = !drill && !weak && this.mode === 1 && !serve && r() < 0.33
+    if (this.mode === 1 && !weak && this.toMate(serve)) return this.composeWide(a, from, serve)
     const wide = this.s.space === 2
     const span = (wide ? 1.3 + 0.45 * skill : [0.34, 0.74][this.s.space] * (0.62 + 0.38 * skill)) * (weak ? 0.5 : 1)
     // Wide means the corners: two or three steps to either side.
     const place = (u) => (wide ? Math.sign(u) * (0.35 + 0.65 * Math.abs(u)) : u) * span
-    let x = teammate ? -this.sign * (1.53 + r() * 0.53) : place(r() * 2 - 1) + 0.1 * this.sign
+    let x = place(r() * 2 - 1) + 0.1 * this.sign
     // A player leaning to one side leaves the other open.
-    const off = !drill && !teammate && !serve && this.s.read && this.body?.look ? this.body.at.x : 0
+    const off = !drill && !serve && this.s.read && this.body?.look ? this.body.at.x : 0
     if (off * x > 0 && r() < clamp(Math.abs(off) * 2.4 - 0.15, 0, 0.75)) x = -x
     const high = from.y > 1.74
-    const smash = high && r() < style.smash * (0.44 + 0.56 * skill)
+    const smash = high && r() < this.appetite(style)
     const drillType = this.s.drill || [2, 1, 3][(this.score[1] + this.count) % 3]
+    // Under a hard ball most replies go up, which is what keeps an attack going.
+    const press = drill ? 0 : this.pressure
+    const lift = press > 0.3 && r() < 0.32 + 0.5 * press + 0.3 * (1 - steady(a))
     const kind = drill
       ? ['', 'lift', 'drive', 'smash'][drillType]
       : serve
         ? 'serve'
         : weak
           ? 'lift'
-          : smash
-            ? 'smash'
-            : r() < style.drop
-              ? 'drop'
-              : r() < 0.48
-                ? 'clear'
-                : 'drive'
+          : lift
+            ? 'lift'
+            : smash
+              ? 'smash'
+              : r() < style.drop
+                ? 'drop'
+                : r() < 0.48
+                  ? 'clear'
+                  : 'drive'
     // Neither a smash nor a serve leaves time for the last step.
     if (wide && (serve || kind === 'smash')) x *= 0.72
-    const y = eye * { lift: 1.3, smash: 0.65, clear: 1.24, drop: 0.7, serve: 0.9, drive: 0.85 }[kind]
+    const y = eye * { lift: 1.3, smash: 0.56, clear: 1.24, drop: 0.7, serve: 0.9, drive: 0.85 }[kind]
     const power = clamp((0.28 + 0.68 * skill) * style.power)
-    const f = feed(from, x, y, kind, power, teammate ? 2.69 : base - 0.72, this.mode === 1 ? 2.95 : 2.5)
-    f.teammate = teammate
+    const f = feed(from, x, y, kind, power, base - 0.72, this.mode === 1 ? 2.95 : 2.5)
+    f.teammate = false
     f.chance = weak
     return f
   }
+  // Doubles is won by hitting down, so everybody does it more.
+  appetite(style) {
+    const p = style.smash * (0.44 + 0.56 * this.skill)
+    return this.mode === 1 ? mix(p, 1, 0.3) : p
+  }
+  // Which of the two gets this one? Serves follow the score, as in a real match.
+  // Otherwise close to even, and nobody is left out for long.
+  toMate(serve) {
+    if (serve) return this.score[1] % 2 === 1
+    return this.rand() < clamp(0.46 + 0.17 * this.streak, 0.04, 0.9)
+  }
+  // A shot into the partner's part of the court: the net on our attack, the far
+  // half when we are spread out.
+  composeWide(a, from, serve) {
+    const r = this.rand,
+      style = styles[a.id],
+      power = clamp((0.28 + 0.68 * this.skill) * style.power),
+      side = (lo, hi) => -this.sign * (lo + (hi - lo) * r())
+    const smash = !serve && from.y > 1.74 && r() < this.appetite(style)
+    const [kind, x, y, z] = serve
+      ? ['serve', side(1, 1.9), 1.2, 2.75]
+      : this.front
+        ? r() < 0.35 + style.drop
+          ? ['drop', side(-0.3, 1.9), 0.95, 1.4]
+          : ['drive', side(0.35, 1.7), 1.4, 2.1]
+        : smash
+          ? ['smash', side(1.1, 2.2), 0.95, 3.2]
+          : r() < 0.3 + style.drop * 0.5
+            ? ['drop', side(0.8, 2.1), 0.95, 1.6]
+            : r() < 0.6
+              ? ['clear', side(1.1, 2.2), 2.05, 4.3]
+              : ['drive', side(0.9, 2), 1.3, 2.9]
+    const f = feed(from, x, y, kind, power, z, 2.95)
+    f.teammate = true
+    return f
+  }
+  // The partner's own shots. They look for the gap between the rivals, finish
+  // what is high and keep the net tight so that the next lift comes to you.
+  assist(from, serve, weak) {
+    const r = this.rand,
+      a = this.actors[2],
+      style = styles[a.id],
+      skill = this.mate
+    if (serve) return arc(from, { x: this.sign * (0.5 + r()), z: r() < 0.7 ? -2.6 : -5.2 }, cork, 'serve', 0.42)
+    let x = 0,
+      best = -1
+    for (let i = 0; i < 4; i++) {
+      const at = (r() * 2 - 1) * 2.3,
+        room = Math.min(...this.rivals.map((k) => Math.abs(this.actors[k].x - at)))
+      if (room > best) {
+        best = room
+        x = at
+      }
+    }
+    const net = from.z < 2.5,
+      up = (z, loft) => arc(from, { x: x * 0.85, z }, cork, 'lift', loft)
+    if (weak) return up(-3.9, 1.5)
+    if (from.y > 1.68 && r() < (net ? 0.92 : 0.3 + 0.6 * style.smash))
+      return strike(from, { x, z: -4.6 }, 'smash', pace('smash', (0.28 + 0.6 * skill) * style.power) * (net ? 0.75 : 1), 0.1)
+    if (from.y > 1.2 && r() < (net ? 0.72 : 0.4)) return strike(from, { x, z: -4.8 }, 'drive', 24 + 18 * skill, 0.1)
+    if (r() < (net ? 0.55 : 0.3) + 0.3 * style.drop)
+      return arc(from, { x: clamp(from.x * 0.6 + x * 0.4, -2.3, 2.3), z: -1.25 - 0.7 * r() }, cork, 'drop', from.y > 1.6 ? 0.15 : 0.6)
+    return from.y > 1.68 ? arc(from, { x, z: -5.9 }, cork, 'clear', 1.15) : up(-5.7, 1.7)
+  }
   returnBall(i, serve = false, f = this.compose(i, this.ball, serve)) {
     const a = this.actors[i]
+    if (i !== 2) this.streak = f.teammate ? Math.min(-1, this.streak - 1) : Math.max(1, this.streak + 1)
     this.launch(f, i)
     if (i !== 2 && !f.teammate && !serve && this.rand() < 0.39)
       this.emit('voice', a.id, f.kind === 'smash' ? 'smash' : this.count > 6 ? 'rally' : 'effort')
   }
-  // How hard was this ball to reach? Distance, arrival speed and time all
-  // count. A stretched rival misses, errs or leaves a short ball to attack.
+  // How hard was this ball to reach? Distance, arrival speed, time and the run
+  // before it all count.
   strain(p, err) {
     const v = Math.hypot(p.p.vx, p.p.vy, p.p.vz),
       time = p.p.t / this.rate
     return (
-      (0.45 * clamp(err / p.reach) ** 2 +
-        0.62 * clamp((v - 7.5) / 9) +
-        0.42 * clamp((0.62 - time) / 0.38)) *
-      (1.34 - 0.62 * p.skill)
+      0.45 * clamp(err / p.reach) ** 2 +
+      0.62 * clamp((v - 7.5) / 9) +
+      0.42 * clamp((0.62 - time) / 0.38) +
+      p.stretch
     )
+  }
+  // The ball a rival is about to play, for choosing the reply to it.
+  get pressure() {
+    return this.plan ? this.strain(this.plan, 0) : 0
+  }
+  // What a hard ball does to the one who plays it depends on how steady they
+  // are, and it leaves them less steady for the next one.
+  tax(a, p, err) {
+    const raw = this.strain(p, err),
+      load = raw * (exposed(p.skill) + brittle(p.skill) * (1 - steady(a)))
+    a.poise = Math.max(0, a.poise - (0.62 - 0.3 * p.skill) * Math.min(raw, 1.1) ** 1.2)
+    a.gas = Math.max(0, a.gas - 0.008 - 0.065 * raw)
+    return p.i === 2 ? load * 0.6 : load
   }
   finish(team, reason) {
     this.phase = 'point'
@@ -539,7 +712,7 @@ export class Match {
         // Sold a fake: the weight is already on the wrong foot.
         const slip = a.slip && this.clock - a.slip.at < 0.4
         x = slip ? a.slip.x : a.x
-        z = a.z
+        z = slip ? a.slip.z : a.z
       } else if (i !== 2 && a.read) {
         const k = this.bet(a)
         x += clamp(a.read.x - a.hx, -1.4, 1.4) * k
@@ -549,11 +722,11 @@ export class Match {
       // Shift the weight before the feet move.
       const lean = plan ? (a.slip && this.clock - a.slip.at < 0.3 ? a.lean : 0) : a.read && i !== 2 ? clamp((a.read.x - a.x) * 1.2, -1, 1) * clamp(this.bet(a) * 1.8) : 0
       a.lean += (lean - a.lean) * Math.min(1, dt * 11)
-      if (this.mode === 1 && i < 2 && !plan && this.plan && this.plan.i < 2) {
-        const side = this.plan.tx > 0 ? -1 : 1
-        x = side * 1.26
-        z = this.plan.tz < -3.7 ? -2.5 : -4.85
-      }
+      // Balance comes back between shots, slowly on tired legs.
+      a.poise = Math.min(1, a.poise + dt * (0.07 + 0.06 * this.skill) * (0.35 + 0.65 * a.gas))
+      a.sag += (1 - a.poise - a.sag) * Math.min(1, dt * 5)
+      // Rotating is quicker than strolling back to the middle.
+      if (this.mode === 1 && !plan && this.phase === 'flight') speed = Math.max(speed, 2.6 + 1.2 * this.skill)
       if (!plan && a.hit && this.clock - a.hit.at < 0.15) {
         x = a.x
         z = a.z
@@ -562,8 +735,9 @@ export class Match {
         dz = z - a.z,
         d = Math.hypot(dx, dz)
       const k = Math.min(speed / Math.max(d, 0.001), 15)
-      a.vx = approach(a.vx, dx * k, dt * 37)
-      a.vz = approach(a.vz, dz * k, dt * 37)
+      const grip = dt * 37 * (plan ? 1 + 0.9 * plan.skill * plan.skill : 1)
+      a.vx = approach(a.vx, dx * k, grip)
+      a.vz = approach(a.vz, dz * k, grip)
       a.x += a.vx * dt
       a.z += a.vz * dt
       // Where this rival would be without the guess.
@@ -628,11 +802,13 @@ export class Match {
       this.plan = null
       p.reply ??= this.compose(p.i, p.p)
       if (err < p.reach && (!this.contactCheck || this.contactCheck(a, p.i, dt))) {
-        const load = this.mode === 2 || p.i === 2 ? 0 : this.strain(p, err)
+        const load = this.mode === 2 ? 0 : this.tax(a, p, err)
+        // A small load is absorbed. It only tells once it is a big one.
         const luck = this.rand(),
+          bite = load * clamp(load / 0.6),
           whiff = 0.5 * load * load,
-          error = whiff + 0.3 * load + 0.11 * (1 - p.skill) ** 1.5,
-          weak = error + 0.75 * load
+          error = whiff + 0.3 * bite + (p.i === 2 ? 0.05 : 0.11) * (1 - p.skill) ** 1.5,
+          weak = error + 0.75 * bite
         if (!load || luck >= whiff) {
           this.ball = p.p
           this.returnBall(
@@ -647,6 +823,8 @@ export class Match {
           return
         }
       }
+      // The partner has let it through. It is yours if you can still get there.
+      if (p.i === 2) this.partnerBall = false
     }
     if (this.t >= f.end) {
       const out = Math.abs(f.target.x) > (this.mode === 1 ? 3.05 : 2.59) || Math.abs(f.target.z) > 6.7

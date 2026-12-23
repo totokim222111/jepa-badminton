@@ -20,12 +20,18 @@ import { titlePage } from './title.js'
 import { opening } from './opening.js'
 
 const s = structuredClone(defaultSettings),
-  storage = 'aerostrike-vr-4'
+  storage = 'aerostrike-vr-5'
 try {
-  const saved = localStorage.getItem(storage)
-  Object.assign(s, JSON.parse(saved || localStorage.getItem('aerostrike-vr-3') || '{}'))
-  // Settings from before these defaults changed keep everything else.
-  if (!saved) for (const k of ['space', 'pace', 'guide', 'skill']) s[k] = defaultSettings[k]
+  const saved = localStorage.getItem(storage),
+    older = ['aerostrike-vr-4', 'aerostrike-vr-3'].map((k) => localStorage.getItem(k))
+  Object.assign(s, JSON.parse(saved || older[0] || older[1] || '{}'))
+  if (!saved) {
+    // Settings from before these defaults changed keep everything else.
+    for (const k of ['space', 'pace', 'guide']) s[k] = defaultSettings[k]
+    if (!older[0]) s.skill = defaultSettings.skill
+    // A racket nobody has touched grows with the default. A chosen one stays.
+    if (s.length === 67.5 && s.size === 115) [s.length, s.size] = [defaultSettings.length, defaultSettings.size]
+  }
 } catch {}
 function save() {
   try {
@@ -267,10 +273,7 @@ function action(key, d = 0) {
     if (!s.voice) sound.stop()
     else if (key === 'voice') sound.preload()
     if (key === 'theme') window.__applyCyberVenue?.(s.theme)
-    if (key === 'hand' && active && game.mode === 1) {
-      game.actors[2].hx = s.hand ? 1.39 : -1.39
-      game.ready()
-    }
+    if (key === 'hand' && active && game.mode === 1) game.ready()
     show(ui.page)
     return
   }
@@ -522,7 +525,7 @@ function hud() {
     else if (g.flight.chance) hint = t('chance')
     else if (s.guide && g.flight.guide && g.ball.z > base - 1.96) hint = t('swing')
   }
-  panel.status(score, hint || stat, sub)
+  panel.status(score, hint || stat, sub, drill ? [] : g.rivals.map((i) => Math.ceil(g.actors[i].gas * 20) / 20))
 }
 const lobby = { x: 0, z: 0, vx: 0, vz: 0 }
 function render(dt) {

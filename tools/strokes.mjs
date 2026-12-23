@@ -6,7 +6,7 @@
 // some players show none, because the right ones for a real person are unknown.
 import fs from 'node:fs'
 import { Vector3 as V, Quaternion as Q, Matrix4 } from 'three'
-import { Match, defaultSettings, base, shot, hitShuttle, help } from '../tour/game.js'
+import { Match, defaultSettings, base, shot, hitShuttle, help, spec } from '../tour/game.js'
 import { Swing } from '../tour/control.js'
 import { sample, CHANNELS, rate as sampling } from '../tour/stroke-model.js'
 
@@ -18,7 +18,7 @@ export function lcg(seed) {
   for (let i = 0; i < 5; i++) next()
   return next
 }
-const length = 0.456,
+const length = spec(defaultSettings, 10).head,
   yAxis = new V(0, 1, 0)
 const smooth = (a, b, t) => {
   const u = Math.max(0, Math.min(1, (t - a) / (b - a)))

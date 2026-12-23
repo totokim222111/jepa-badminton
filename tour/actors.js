@@ -324,14 +324,19 @@ export function actor(root, id) {
       ? -0.095 + 0.08 * shift + 0.21 * warm
       : side * (windup - finish) + 0.048 * shift * (1 - active)
     const pelvis = side * (0.33 * load - 0.46 * through) - side * 0.35 * lunge + 0.12 * run * Math.sin(stride)
+    // Heavy legs and lost balance show: lower, bent forward, breathing hard.
+    // Between rallies a spent player folds over, during one they only stoop.
+    const tired = menu ? 0 : clamp((0.7 - (state.gas ?? 1)) / 0.6) * (1 - active),
+      droop = tired * (g?.phase === 'flight' ? 0.55 : serve ? 0.2 : 1),
+      sag = menu ? 0 : (state.sag || 0) * (1 - active)
     const lean = menu
       ? 0.015
-      : 0.19 + 0.14 * run + 0.34 * lunge - 0.25 * attack + 0.23 * through + 0.13 * loss - 0.1 * win
+      : 0.19 + (0.62 + 0.09 * breath) * droop + 0.2 * sag + 0.14 * run + 0.34 * lunge - 0.25 * attack + 0.23 * through + 0.13 * loss - 0.1 * win
     // Weight goes to the side this rival is betting on. After a fake it is
     // still there while the shuttle flies the other way.
     const bet = menu ? 0 : (state.lean || 0) * sign * (1 - active)
     const caught = menu || !state.slip ? 0 : windowed(0.02, 0.1, 0.24, 0.5, g.clock - state.slip.at) * (1 - active)
-    const roll = menu ? 0 : -side * (0.19 * lunge + 0.112 * active) + 0.13 * attack - 0.12 * through - 0.13 * bet
+    const roll = menu ? 0 : -side * (0.19 * lunge + 0.112 * active) + 0.13 * attack - 0.12 * through - 0.13 * bet + 0.09 * sag * shift
     const scissor = over ? windowed(-0.17, -0.06, 0.2, 0.47, t) : 0
     const swingSide = over ? 0.19 * load - 0.43 * scissor : low ? side * 0.36 * lunge : side * 0.12 * active
     const stance = menu ? 0.139 : [0.219, 0.212, 0.244][id]
@@ -354,7 +359,7 @@ export function actor(root, id) {
     let rootHeight = menu
       ? -0.024
       : -[0.084, 0.079, 0.111][id] - 0.155 * lunge - 0.078 * load - 0.74 * land + 0.052 * attack
-    rootHeight -= 0.03 * Math.abs(bet) + 0.045 * caught
+    rootHeight -= 0.03 * Math.abs(bet) + 0.045 * caught + 0.07 * sag + (0.1 - 0.012 * breath) * droop
     rootHeight += 0.006 * breath + 0.018 * run * Math.sin(2 * stride)
     // Keep both soles planted at full extension. Lower the pelvis for wide steps.
     for (let i = 0; i < 2; i++) {
@@ -426,6 +431,9 @@ export function actor(root, id) {
       const hold = 1 - ease(1.14, 1.3, g.t)
       goal.lerp(line.set(contact.x + 0.05, contact.y + 0.026, contact.z - 0.039), hold)
     }
+    // The free hand comes down towards the knee.
+    goal.y -= (0.36 + 0.02 * breath) * droop
+    goal.z += 0.06 * droop
     if (menu) goal.set(0.24 + 0.026 * shift, 1.04 + 0.025 * breath + 0.08 * warm, 0.265)
     if (low && back) {
       const opening = windowed(-0.39, -0.19, 0.21, 0.46, t)
@@ -437,7 +445,8 @@ export function actor(root, id) {
     grip.y +=
       free * ([-0.025, 0.088, -0.062][id] + 0.013 * breath - 0.09 * run * Math.sin(stride)) +
       0.23 * win -
-      0.29 * loss
+      0.29 * loss -
+      free * 0.27 * droop
     grip.x += free * 0.06 * run * Math.cos(stride)
     dir.fromArray(stroke, 3).normalize()
     if (menu) {
@@ -515,7 +524,7 @@ export function actor(root, id) {
         I = m.morphTargetInfluences
       if (D.blink != null) I[D.blink] = blink
       if (D.aa != null) I[D.aa] = Math.max(mouth * 0.82, 0.15 * release)
-      if (D.oh != null) I[D.oh] = Math.max(mouth * 0.21, 0.55 * caught)
+      if (D.oh != null) I[D.oh] = Math.max(mouth * 0.21, Math.max(0.55 * caught, 0.4 * tired * (0.5 + 0.5 * breath)))
       if (D.joy != null) I[D.joy] = menu ? 0.04 : win * 0.62
       if (D.sorrow != null) I[D.sorrow] = 0.49 * loss
       if (D.angry != null) I[D.angry] = 0.28 * active

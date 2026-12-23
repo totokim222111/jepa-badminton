@@ -301,7 +301,7 @@ export function endRally(b, net) {
 }
 // Racket-head speed (m/s) to launch speed (m/s), before equipment.
 export const launchSpeed = {
-  smash: (s) => Math.min(118, 8 + 3.4 * s),
+  smash: (s) => Math.min(118, 7.5 + 3.9 * s),
   drive: (s) => 14 + 1.9 * s,
   drop: (s) => 8.5 + 2.1 * s,
   clear: (s) => 14 + 1.9 * s,

@@ -159,14 +159,23 @@ export function spatial(scene, s) {
     }
     return next.map((i) => boxes[i])
   }
-  function status(score, hint, sub) {
-    const key = [score, hint, sub].join()
+  // `gauges` is what each rival has left in the legs, 0 to 1.
+  function status(score, hint, sub, gauges = []) {
+    const key = [score, hint, sub, gauges].join()
     if (key === last) return
     last = key
     const c = board.ctx
     c.clearRect(0, 0, 1024, 256)
     c.fillStyle = '#051322ee'
     c.fillRect(0, 0, 1024, sub ? 250 : 174)
+    gauges.forEach((left, i) => {
+      const w = (1024 - 24 * (gauges.length - 1)) / gauges.length,
+        x = i * (w + 24)
+      c.fillStyle = '#ffffff2e'
+      c.fillRect(x, 0, w, 19)
+      c.fillStyle = left > 0.5 ? '#70ffdf' : left > 0.25 ? '#ffcf5a' : '#ff7a6b'
+      c.fillRect(x, 0, w * left, 19)
+    })
     c.textAlign = 'center'
     c.fillStyle = '#70ffdf'
     c.font = 'bold 67px sans-serif'

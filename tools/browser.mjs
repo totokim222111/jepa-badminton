@@ -95,10 +95,10 @@ try {
   await snap('title')
   assert.equal(await p.evaluate(() => __qaHook.lastFrames.length), 0, 'the court ran behind the title')
   report.settings = await p.evaluate(() => {
-    const { space, pace, guide, skill, tension } = __qaHook.s
-    return { space, pace, guide, skill, tension }
+    const { space, pace, guide, skill, tension, length, size } = __qaHook.s
+    return { space, pace, guide, skill, tension, length, size }
   })
-  assert.deepEqual(report.settings, { space: 1, pace: 2, guide: 0, skill: 0.5, tension: 26 })
+  assert.deepEqual(report.settings, { space: 1, pace: 2, guide: 0, skill: 0.5, tension: 26, length: 80, size: 120 })
   await p.locator('#start').click()
   await p.waitForFunction(() => __qaHook.renderer.xr.isPresenting)
   await p.waitForFunction(() => __qaHook.film.time > 1.5)
