@@ -148,7 +148,9 @@ export function hitShuttle(from, o, aim, { turn, pace } = help(0)) {
 // stay in. Drag then takes most of it away, as on a real court.
 const pace = (kind, power) => (kind === 'smash' ? 24 + 78 * power : 20 + 20 * power)
 export function feed(from, x, y, kind, power, depth = base - 0.72, span) {
-  return deliver(from, x, y, kind, pace(kind, power), depth, span)
+  // Close to the net there is no room for a full swing, only a short tap down.
+  const swing = kind === 'smash' ? mix(0.62, 1, clamp((Math.abs(from.z) - 1) / 2.4)) : 1
+  return deliver(from, x, y, kind, pace(kind, power) * swing, depth, span)
 }
 export function adapt(skill, win, count) {
   return clamp(skill + (win ? 0.048 : -0.072) + (count >= 7 ? 0.014 : count <= 1 ? -0.018 : 0), 0.04, 0.97)
@@ -161,6 +163,9 @@ const home = (id, x, z) => ({ id, x, z, hx: x, hz: z, vx: 0, vz: 0, stride: 0, h
 // returns nearly all of them until the legs or the balance go.
 const exposed = (skill) => clamp(1.3 - 0.5 * skill - 1.15 * skill ** 4, 0.12, 1.3)
 const brittle = (skill) => 0.25 + 1.25 * skill ** 3
+// How good a chance a high shuttle is: 1 within 3.8 m of the net, about a half
+// from 5 m, nothing from the back line or below 1.85 m.
+const opening = (p) => clamp((p.y - 1.85) / 0.25) * clamp((6.2 - Math.abs(p.z)) / 2.4)
 const steady = (a) => a.poise * (0.7 + 0.3 * a.gas)
 const credit = 0.015
 const approach = (x, y, v) => x + clamp(y - x, -v, v)
@@ -471,7 +476,7 @@ export class Match {
       // Steadier players leave earlier, and push off harder for a smash.
       const push = smash ? 1 + 0.5 * skill * skill : 1
       // Good players take the shuttle early and high, where a smash has room.
-      const aimHeight = Math.min(2.27, [1.78, 2.27, 1.18][a.id] + 0.55 * skill * skill)
+      const aimHeight = Math.min(2.27, [1.78, 2.27, 1.45][a.id] + [0.55, 0, 0.7][a.id] * skill * skill)
       const dir = partner ? -1 : 1
       const delay = (0.25 - 0.175 * skill) * (smash ? 1 - 0.4 * skill : 1) + 0.06 * (1 - a.gas)
       for (const p of f.frames) {
@@ -489,7 +494,9 @@ export class Match {
         const cost =
           late * 2 +
           dist * 0.32 +
-          Math.abs(p.y - aimHeight) * 0.56 +
+          Math.abs(p.y - aimHeight) * 0.56 -
+          // Whatever the style, nobody lets a winner drop.
+          (late ? 0 : (0.9 + 0.3 * skill) * opening(p)) +
           (a.id === 1 && Math.abs(p.z) < 2 ? 0.25 : 0)
         if (cost < best) {
           best = cost
@@ -542,7 +549,7 @@ export class Match {
     const off = !drill && !serve && this.s.read && this.body?.look ? this.body.at.x : 0
     if (off * x > 0 && r() < clamp(Math.abs(off) * 2.4 - 0.15, 0, 0.75)) x = -x
     const high = from.y > 1.74
-    const smash = high && r() < this.appetite(style)
+    const smash = high && r() < this.appetite(style, from)
     const drillType = this.s.drill || [2, 1, 3][(this.score[1] + this.count) % 3]
     // Under a hard ball most replies go up, which is what keeps an attack going.
     const press = drill ? 0 : this.pressure
@@ -571,10 +578,13 @@ export class Match {
     f.chance = weak
     return f
   }
-  // Doubles is won by hitting down, so everybody does it more.
-  appetite(style) {
-    const p = style.smash * (0.44 + 0.56 * this.skill)
-    return this.mode === 1 ? mix(p, 1, 0.3) : p
+  // How likely a high ball is to be smashed. Style decides from the back of the
+  // court. A clear chance is taken by everybody, and rarely missed by a master.
+  // Doubles is won by hitting down, so there everybody does it more.
+  appetite(style, from) {
+    const p = style.smash * (0.44 + 0.56 * this.skill),
+      usual = this.mode === 1 ? mix(p, 1, 0.3) : p
+    return mix(usual, Math.max(usual, 0.62 + 0.38 * this.skill), opening(from))
   }
   // Which of the two gets this one? Serves follow the score, as in a real match.
   // Otherwise close to even, and nobody is left out for long.
@@ -589,15 +599,15 @@ export class Match {
       style = styles[a.id],
       power = clamp((0.28 + 0.68 * this.skill) * style.power),
       side = (lo, hi) => -this.sign * (lo + (hi - lo) * r())
-    const smash = !serve && from.y > 1.74 && r() < this.appetite(style)
+    const smash = !serve && from.y > 1.74 && r() < this.appetite(style, from)
     const [kind, x, y, z] = serve
       ? ['serve', side(1, 1.9), 1.2, 2.75]
-      : this.front
-        ? r() < 0.35 + style.drop
-          ? ['drop', side(-0.3, 1.9), 0.95, 1.4]
-          : ['drive', side(0.35, 1.7), 1.4, 2.1]
-        : smash
-          ? ['smash', side(1.1, 2.2), 0.95, 3.2]
+      : smash
+        ? ['smash', side(1.1, 2.2), 0.95, 3.2]
+        : this.front
+          ? r() < 0.35 + style.drop
+            ? ['drop', side(-0.3, 1.9), 0.95, 1.4]
+            : ['drive', side(0.35, 1.7), 1.4, 2.1]
           : r() < 0.3 + style.drop * 0.5
             ? ['drop', side(0.8, 2.1), 0.95, 1.6]
             : r() < 0.6
@@ -628,7 +638,7 @@ export class Match {
     const net = from.z < 2.5,
       up = (z, loft) => arc(from, { x: x * 0.85, z }, cork, 'lift', loft)
     if (weak) return up(-3.9, 1.5)
-    if (from.y > 1.68 && r() < (net ? 0.92 : 0.3 + 0.6 * style.smash))
+    if (from.y > 1.68 && r() < (net ? 0.92 : mix(0.3 + 0.6 * style.smash, 0.95, opening(from))))
       return strike(from, { x, z: -4.6 }, 'smash', pace('smash', (0.28 + 0.6 * skill) * style.power) * (net ? 0.75 : 1), 0.1)
     if (from.y > 1.2 && r() < (net ? 0.72 : 0.4)) return strike(from, { x, z: -4.8 }, 'drive', 24 + 18 * skill, 0.1)
     if (r() < (net ? 0.55 : 0.3) + 0.3 * style.drop)
@@ -803,11 +813,14 @@ export class Match {
       p.reply ??= this.compose(p.i, p.p)
       if (err < p.reach && (!this.contactCheck || this.contactCheck(a, p.i, dt))) {
         const load = this.mode === 2 ? 0 : this.tax(a, p, err)
+        // A smash is a risk, most of all from deep. A master hardly ever errs.
+        const risk =
+          p.i !== 2 && p.reply.kind === 'smash' ? 0.08 * clamp((0.9 - p.skill) / 0.3) * (1 - 0.6 * opening(p.p)) : 0
         // A small load is absorbed. It only tells once it is a big one.
         const luck = this.rand(),
           bite = load * clamp(load / 0.6),
           whiff = 0.5 * load * load,
-          error = whiff + 0.3 * bite + (p.i === 2 ? 0.05 : 0.11) * (1 - p.skill) ** 1.5,
+          error = whiff + risk + 0.3 * bite + (p.i === 2 ? 0.05 : 0.11) * (1 - p.skill) ** 1.5,
           weak = error + 0.75 * bite
         if (!load || luck >= whiff) {
           this.ball = p.p

@@ -112,7 +112,7 @@ test('doubles: one behind the other on the attack, side by side on defence', () 
 })
 test('the partner takes nearly half of the shots and is never idle for long', () => {
   for (const level of [2, 3]) {
-    const all = [1, 2, 3].map((opponent) => play(game, plans.random, { seed: 40 + opponent, level, mode: 1, opponent, settings: { goal: 5 } })),
+    const all = [1, 2, 3].map((opponent) => play(game, plans.random, { seed: 40 + opponent, level, mode: 1, opponent, settings: { goal: 15 } })),
       sum = (k) => all.reduce((n, o) => n + o[k], 0),
       share = sum('ally') / (sum('ally') + sum('mine'))
     assert(share > 0.36 && share < 0.56, 'share ' + share)
