@@ -57,6 +57,17 @@
 - 지피짱은 올라운드형, 젬짱은 공격형, 클로드짱은 수비형입니다. 준비 자세와 선호 타점, 스매시 선택, 이동 속도, 수비 범위가 다릅니다. 짧고 높게 뜬 공은 누구든 스매시하고, 깊은 공에서 성향이 갈립니다([스매시를 고르는 법](docs/feel.md)). 지피짱은 재킷을 벗은 버전입니다. 세 명의 3D 모델은 [AI 캐릭터 시트](https://github.com/totokim222111/ai-character-sheets/tree/main/3d-models)의 게임용 최종본을 사용했습니다.
 - [JEPA Table Tennis](https://github.com/totokim222111/jepa-table-tennis)의 경량 예측 구조를 확장했습니다. 상대는 라켓뿐 아니라 머리 방향과 빈손을 보고 코스를 짐작하며, 칠수록 내 버릇을 익힙니다. 다른 곳을 보고 치면 역동작에 걸립니다. 난이도는 그대로 두고 반응만 바꿉니다([플레이어를 읽는 상대](docs/reader.md)). 맞춤 난이도는 득실점과 랠리 길이로 조절합니다. 브라우저에서만 계산하며 추적 자료를 서버에 올리지 않습니다.
 
+## 경기 장소
+
+로비의 **장소**에서 고릅니다. 실내 체육관이 기본이고, 야외 네 곳은 고를 때 내려받습니다.
+
+- **약수터**: 이른 아침 안개 낀 숲. 샘과 운동기구, 산불조심 현수막이 있습니다.
+- **산사 앞마당**: 단풍이 든 가을 오후. 대웅전과 석탑 앞에 연등이 걸려 있습니다. 정숙해야 합니다.
+- **아파트 공터**: 해가 막 진 저녁. 오래된 5층 아파트와 놀이터, 분리수거장 사이에서 칩니다.
+- **복지회관**: 맑은 오후. 붉은 벽돌 회관 앞 초록 코트와 등나무 쉼터가 있습니다.
+
+장소에 맞춰 조명과 그림자, 주변 소리가 바뀌고 고양이 심판은 바위, 석등, 헌옷수거함, 자판기 위에 앉습니다. 경기 규칙과 셔틀의 비행은 어디서나 같습니다. [만드는 법](docs/stages.md) · [사용한 에셋](CREDITS.txt)
+
 ## 캐릭터 움직임
 
 [세 캐릭터가 라켓을 쥔 손의 수정 전후 비교](docs/grip-review.png) · [지피 백핸드, 젬 점프 스매시, 클로드 낮은 수비 영상](docs/shot-review.mp4)
@@ -73,7 +84,7 @@
 
 ## 빌드와 테스트
 
-Node 24에서 `npm ci`, `npm test`, `npm start`를 실행합니다. 로컬 주소는 http://127.0.0.1:8243/ 입니다. Chrome과 격리된 테스트 환경이 있는 경우 서버를 켠 상태에서 `npm run qa`로 시작 버튼부터 VR 경기까지 WebXR 에뮬레이션으로 확인합니다. `node tools/opening-qa.mjs`는 오프닝, `node tools/memory.mjs`는 버릇 저장을 검사합니다. Windows는 BrowserStation 격리 프리로드가 필요합니다.
+Node 24에서 `npm ci`, `npm test`, `npm start`를 실행합니다. 로컬 주소는 http://127.0.0.1:8243/ 입니다. Chrome과 격리된 테스트 환경이 있는 경우 서버를 켠 상태에서 `npm run qa`로 시작 버튼부터 VR 경기까지 WebXR 에뮬레이션으로 확인합니다. `node tools/opening-qa.mjs`는 오프닝, `node tools/memory.mjs`는 버릇 저장, `node tools/stages-qa.mjs`는 야외 장소의 화면과 프레임 예산을 검사합니다. Windows는 BrowserStation 격리 프리로드가 필요합니다.
 
 `npm run build`의 정적 배포 폴더는 `dist/`입니다. 새 경기 모드는 로컬 1인 대 AI입니다. 예전 대회·공방과 멀티플레이 UI는 [클래식](docs/classic.md)에 남겨 두었습니다. 클래식은 영어·중국어로 동작하며 친구 방은 별도 WebSocket 서버가 필요합니다. Pages 정적 배포에서는 온라인 방을 제공하지 않습니다.
 
@@ -85,7 +96,7 @@ Node 24에서 `npm ci`, `npm test`, `npm start`를 실행합니다. 로컬 주�
 
 ## 원본과 참고작
 
-원작은 yangwei251003의 [AeroStrike v2](https://github.com/yangwei251003/aerostrike-v2)입니다. 원작의 MIT 라이선스와 [음향 출처](src/audio/CREDITS.md)를 유지합니다. 비행, 승점, 코트, 라켓 및 셔틀 형상과 타격 효과를 재사용합니다. 캐릭터 모델의 출처와 파일 해시는 [모델 목록](docs/models.json)에 기록했습니다. JEPA Table Tennis의 한국어 음성 24개를 재사용했습니다. 파트너 콜 3개와 영어 대사는 로컬 Drama 3로 합성했습니다. 기합은 두 언어에서 공유합니다.
+원작은 yangwei251003의 [AeroStrike v2](https://github.com/yangwei251003/aerostrike-v2)입니다. 원작의 MIT 라이선스와 [음향 출처](src/audio/CREDITS.md)를 유지합니다. 비행, 승점, 코트, 라켓 및 셔틀 형상과 타격 효과를 재사용합니다. 캐릭터 모델의 출처와 파일 해시는 [모델 목록](docs/models.json)에 기록했습니다. JEPA Table Tennis의 한국어 음성 24개를 재사용했습니다. 파트너 콜 3개와 영어 대사는 로컬 Drama 3로 합성했습니다. 기합은 두 언어에서 공유합니다. 야외 장소는 [OpenWorld Asset Library](https://openworld-assets.pages.dev/)의 CC0와 공공누리 1유형 에셋으로 만들었고, 에셋별 출처와 라이선스는 [CREDITS.txt](CREDITS.txt)에 있습니다.
 
 [Shuttle Smash](https://www.meta.com/experiences/shuttle-smash/1450523291480610/)의 좁은 공간 플레이와 반복 연습, [Badminton Elite VR](https://www.meta.com/experiences/badminton-elite-vr/1450072961531360/)의 자유로운 서브와 타점별 샷을 참고했습니다.
 

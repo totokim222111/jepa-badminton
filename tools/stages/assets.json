@@ -1,0 +1,9 @@
+{
+  "library": "https://raw.githubusercontent.com/totokim222111/openworld-assets-",
+  "nature": ["ph_model_pine_tree_01", "ph_model_fir_tree_01", "ph_model_pine_sapling_medium", "ph_model_jacaranda_tree", "ph_model_tree_small_02", "ph_model_shrub_01", "ph_model_shrub_02", "ph_model_shrub_04", "ph_model_fern_02", "ph_model_grass_medium_02", "ph_model_periwinkle_plant", "ph_model_rock_moss_set_01", "ph_model_rock_moss_set_02", "ph_model_root_cluster_01", "ph_model_tree_stump_01", "ph_model_dry_branches_medium_01", "ph_model_weed_plant_02", "kr_culture_00021033", "kr_culture_00021035", "kr_culture_00021036", "kr_culture_00021196"],
+  "spring": ["kr_culture_00015487", "kr_culture_00020998"],
+  "temple": ["kr_dgk_changgyeonggung_jeongjeon_15114545", "kr_culture_00021166", "kr_culture_00021152", "kr_culture_00021153", "kr_dgk_15165274", "kr_dgk_15165316", "kr_culture_00014782", "kr_culture_00015495", "kr_culture_00015488"],
+  "apartment": ["ph_model_covered_car", "ph_model_street_lamp_01", "ph_model_utility_box_01", "ph_model_trashbag", "ph_model_exterior_aircon_unit", "ph_model_plastic_crate_02", "ph_model_water_manhole_cover", "ph_model_korean_fire_extinguisher_01", "ph_model_korean_public_payphone_01"],
+  "props": ["ph_model_modular_street_seating", "ph_model_metal_trash_can", "ph_model_potted_plant_01", "ph_model_potted_plant_02", "ph_model_planter_pot_clay", "ph_model_garden_hose_wall_mounted_01", "ph_model_plastic_monobloc_chair_01", "ph_model_wooden_picnic_table"],
+  "material": ["acg_ground107", "acg_ground111", "acg_asphalt031", "acg_road012a", "acg_concrete034", "acg_concrete047a", "acg_pavingstones136", "acg_pavingstones150", "acg_bricks106a", "acg_bricks112a", "acg_tiles139", "acg_wood095", "acg_wood098", "acg_metal041b", "ph_tex_mossy_stone_wall", "ph_tex_cobblestone_floor_03", "ph_tex_plastered_stone_wall", "ph_tex_worn_brick_wall"]
+}

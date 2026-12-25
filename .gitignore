@@ -12,3 +12,4 @@ art-source/**/*.drama3.json
 art-source/**/*.yaml
 art-source/**/*.lock
 handoff/
+__pycache__/

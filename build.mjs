@@ -55,7 +55,7 @@ if (test) {
   await writeCourtLevels('dist/assets/court');
   fs.cpSync('node_modules/three/examples/jsm/libs/basis','dist/basis',{recursive:true});
   await writeFile('dist/_headers','/*\n  Permissions-Policy: xr-spatial-tracking=(self)\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n');
-  await writeFile('dist/credits.txt','JEPA Badminton is a remix of AeroStrike v2 by yangwei251003 (MIT). https://github.com/yangwei251003/aerostrike-v2\n\n'+notices+'\nGame cast, AI character sheets final releases (Unlicense). Voice clips from JEPA Table Tennis and local Drama 3.\n');
+  await writeFile('dist/credits.txt','JEPA Badminton is a remix of AeroStrike v2 by yangwei251003 (MIT). https://github.com/yangwei251003/aerostrike-v2\n\n'+notices+'\nGame cast, AI character sheets final releases (Unlicense). Voice clips from JEPA Table Tennis and local Drama 3.\n\n'+fs.readFileSync('CREDITS.txt','utf8'));
   await copyFile('LICENSE', 'dist/LICENSE.txt');
   await copyFile('licenses/Apache-2.0.txt','dist/basis/LICENSE.txt');
   await copyFile('licenses/meshoptimizer.md','dist/meshoptimizer.txt');

@@ -82,7 +82,7 @@ function court(cyber=false,small=false){
 }
 // Court lines worked out per pixel: 4 cm wide at any distance, never blurred
 // and never shimmering. The box filter is exact for a straight edge.
-function lines(mat,paint){
+export function lines(mat,paint){
  mat.onBeforeCompile=s=>{
    s.uniforms.paint=paint
    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 ground;')
@@ -133,7 +133,7 @@ function barrier(){
   for(let i=0;i<h;i+=4){c.fillStyle='#060f2a30';c.fillRect(0,i,w,1)}
  })
 }
-function net(scene){
+export function net(scene,cord=[.039,.052,.074],strip=0xe3ebea){
   const geometry=new T.PlaneGeometry(6.1,.76,52,1)
   const p=geometry.getAttribute('position')
   for(let i=0;i<p.count;i++)p.setY(i,p.getY(i)+height(p.getX(i))-.38)
@@ -150,14 +150,17 @@ function net(scene){
         m*=min(vec2(1.),vec2(.17)/fw);
         m=mix(m,vec2(.096),smoothstep(.32,.98,fw));
         float v=(m.x+m.y-m.x*m.y)*.67;
-        if(st.y<.006||st.x<.002||st.x>.998)v=.8;
-        gl_FragColor=vec4(.039,.052,.074,v);
+        // The cord around it: never thinner than a pixel, only fainter.
+        vec2 rim=vec2(min(st.x,1.-st.x),st.y),wide=max(vec2(.002,.008),fwidth(st)*2.);
+        vec2 c=(1.-smoothstep(wide*.5,wide,rim))*min(vec2(1.),vec2(.0035,.014)/wide);
+        v=max(v,max(c.x,c.y)*.85);
+        gl_FragColor=vec4(${cord.map(v=>v.toFixed(3)).join()},v);
       }`})
   woven.forceSinglePass=true
   const fence=mesh(scene,geometry,woven);fence.renderOrder=1
   const tape=new T.PlaneGeometry(6.1,.035,52,1),a=tape.attributes.position
   for(let i=0;i<a.count;i++)a.setY(i,a.getY(i)+height(a.getX(i))-.0175)
-  const band=mesh(scene,tape,flat(0xe3ebea));band.material.side=T.DoubleSide
+  const band=mesh(scene,tape,flat(strip));band.material.side=T.DoubleSide
 }
 function lightMap(){
  return paint(256,256,c=>{
@@ -168,6 +171,53 @@ function lightMap(){
 }
 // The remix has its own name on the boards. The classic build keeps the original.
 let remix=false
+// Soft contact shadows for the net posts, both feet of the court and the
+// shuttle. Outdoors, `sun` also throws one long shadow away from the light:
+// {x,z} is where the top of a person one metre tall lands, `a` how dark.
+function contacts(world,mask){
+   // The quads share one material. Per-instance RGBA carries opacity.
+   const n=11,geometry=new T.PlaneGeometry(1,1).rotateX(-pi/2)
+   const alpha=new T.InstancedBufferAttribute(new Float32Array(n),1)
+   geometry.setAttribute('strength',alpha)
+   const tone={value:new T.Vector3(.015,.04,.08)}
+   const material=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,uniforms:{mask:{value:mask},tone},
+    vertexShader:`attribute float strength; varying vec2 st; varying float amount;
+     void main(){st=uv;amount=strength;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+    fragmentShader:`uniform sampler2D mask; uniform vec3 tone; varying vec2 st; varying float amount;
+     void main(){gl_FragColor=vec4(tone,texture2D(mask,st).a*amount);}`
+   })
+   const pool=new T.InstancedMesh(geometry,material,n),matrix=new T.Matrix4()
+   pool.frustumCulled=false;world.add(pool)
+   let sun=null,posts=.58
+   function put(i,x,z,w,h,a){
+    pool.setMatrixAt(i,matrix.makeScale(w,1,h).setPosition(x,.005,z))
+    alpha.setX(i,a)
+   }
+   // From the feet along the light, `tall` metres of person, `wide` across.
+   function cast(i,x,z,tall,wide,a,lift=0){
+    const l=Math.hypot(sun.x,sun.z),dx=sun.x/l,dz=sun.z/l,long=tall*l
+    matrix.set(-dz*wide,0,dx*long,x+sun.x*(lift+tall*.46), 0,1,0,.004, dx*wide,0,dz*long,z+sun.z*(lift+tall*.46), 0,0,0,1)
+    pool.setMatrixAt(i,matrix);alpha.setX(i,a)
+   }
+   const place=()=>{put(0,-3.34,0,1.42,.9,posts);put(1,3.34,0,1.42,.9,posts)}
+   place()
+   return {
+    setVisible(active){pool.visible=active},
+    outdoors(o){
+     sun=o?.sun||null;posts=o?0:.58;tone.value.fromArray(o?.tone||[.015,.04,.08]);place()
+    },
+    update(actors,q){
+     const b=actors[0],size=.46+q.y*.6,soft=sun?.55:1
+     put(2,b.x,b.z,2.66,2.07,.23*soft)
+     put(3,q.x+(sun?sun.x*q.y:0),q.z+(sun?sun.z*q.y:0),.24*size,.18*size,q.hidden?0:.45/(1+q.y))
+     actors.forEach((a,i)=>put(i+4,a.x,a.z,1.65*(sun?.62:1),.74*(sun?.8:1),.62))
+     pool.count=4+actors.length
+     if(sun)actors.forEach((a,i)=>cast(pool.count++,a.x,a.z,1.75,.92,sun.a))
+     pool.instanceMatrix.needsUpdate=true;alpha.needsUpdate=true
+    }
+   }
+}
 export function venue(world,tex,compact=false,tour=false){
  remix=tour
  const scene=new T.Group();world.add(scene);scene.name='End change'
@@ -297,33 +347,7 @@ export function venue(world,tex,compact=false,tour=false){
    c.fillStyle=f;c.fillRect(0,0,256,256)
  })
  if(tour){
-   // Seven contact quads share one material. Per-instance RGBA carries opacity.
-   const geometry=new T.PlaneGeometry(1,1).rotateX(-pi/2)
-   const alpha=new T.InstancedBufferAttribute(new Float32Array(7),1)
-   geometry.setAttribute('strength',alpha)
-   const material=new T.ShaderMaterial({
-    transparent:true,depthWrite:false,uniforms:{mask:{value:mask}},
-    vertexShader:`attribute float strength; varying vec2 st; varying float amount;
-     void main(){st=uv;amount=strength;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
-    fragmentShader:`uniform sampler2D mask; varying vec2 st; varying float amount;
-     void main(){gl_FragColor=vec4(.015,.04,.08,texture2D(mask,st).a*amount);}`
-   })
-   const pool=new T.InstancedMesh(geometry,material,7),matrix=new T.Matrix4()
-   pool.frustumCulled=false;world.add(pool)
-   function put(i,x,z,w,h,a){
-    pool.setMatrixAt(i,matrix.makeScale(w,1,h).setPosition(x,.005,z))
-    alpha.setX(i,a)
-   }
-   put(0,-3.34,0,1.42,.9,.58);put(1,3.34,0,1.42,.9,.58)
-   return {
-    setVisible(active){pool.visible=active},
-    update(actors,q){
-     const b=actors[0],size=.46+q.y*.6
-     put(2,b.x,b.z,2.66,2.07,.23);put(3,q.x,q.z,.24*size,.18*size,q.hidden?0:.45/(1+q.y))
-     actors.forEach((a,i)=>put(i+4,a.x,a.z,1.65,.74,.62))
-     pool.count=4+actors.length;pool.instanceMatrix.needsUpdate=true;alpha.needsUpdate=true
-    }
-   }
+   return contacts(world,mask)
  }
  function shadow(x,z,w,h,opacity){
     const m=mesh(world,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:mask,transparent:true,depthWrite:false,opacity}),x,.007,z)

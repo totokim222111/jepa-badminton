@@ -149,7 +149,7 @@ try {
     const h = __qaHook,
       c = device.controllers.right
     c.quaternion.set(0, 0, 0, 1)
-    c.position.set(0, h.head.p.y - 0.09 + ((512 - 137 - (5.5 * 850) / 8 + 4) * 1.48) / 1024, -0.38)
+    c.position.set(0, h.head.p.y - 0.09 + ((512 - 137 - (6.5 * 850) / 9 + 4) * 1.48) / 1024, -0.38)
   })
   await p.waitForTimeout(220)
   await button('trigger', 1)

@@ -63,6 +63,13 @@ export function umpire(source) {
   return {
     mesh,
     turn: turn.value,
+    // Outdoors the cat takes the nearest rock, lantern or vending machine.
+    sit(stage) {
+      const p = stage?.perch || seat
+      mesh.position.set(p.x, p.y, p.z)
+      head.set(p.x, p.y + neck + 0.12, p.z)
+      material.color.fromArray(stage?.cat || [1, 1, 1])
+    },
     update(dt, game, player) {
       time += dt
       breath.value = 0.0035 * Math.sin(time * 1.9)

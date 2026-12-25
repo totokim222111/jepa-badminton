@@ -1,3 +1,5 @@
+import { stages } from './stages.js'
+
 export const names = ['지피짱|Jipi', '젬짱|Gem', '클로드짱|Claude']
 export const terms = {
   single: '단식|Singles',
@@ -45,7 +47,9 @@ export const terms = {
   spent: '상대가 지쳤어요|Running on empty',
   tricks: '속임|Fakes',
   known: '읽힘|Read',
-  theme: '코트|Court',
+  theme: '장소|Place',
+  onTheWay: '가는 중|on the way',
+  lostWay: '그 장소를 불러오지 못했습니다. 다시 골라 주세요.|That place did not load. Pick it again.',
   reset: '기본값|Reset',
   grabbing: '손을 옮긴 뒤 트리거를 놓으세요.|Move your hand, then release the trigger.',
   saved: '보정을 저장했습니다.|Grip saved.',
@@ -97,7 +101,7 @@ const labels = {
   hand: ['오른손|Right', '왼손|Left'],
   space: ['제자리|Stationary', '한 걸음|One step', '넓게|Wide'],
   pace: ['느리게|Slow', '편하게|Comfort', '실시간|Real time'],
-  theme: ['아레나|Arena', '사이버|Cyber'],
+  theme: stages.map((p) => p.name),
 }
 const ranges = {
   goal: [5, 11, 15, 21],
@@ -132,7 +136,7 @@ export function change(s, key, d) {
   } while (key === 'partner' && s.partner && s.partner === s.opponent)
   if (key === 'opponent' && s.opponent === s.partner) s.partner = 0
 }
-export function layout(s, page, g, notice) {
+export function layout(s, page, g, notice, travelling) {
   const t = (k) => tr(s, k),
     rows = [],
     action = (...items) => rows.push({ buttons: items.map((key) => ({ key, label: t(key) })) })
@@ -148,6 +152,7 @@ export function layout(s, page, g, notice) {
         ? s[k] + (k === 'goal' ? '' : ranges[k][3])
         : t(opts[s[k]])
     if (k === 'level' && !s.level) val += ' ' + Math.round(s.skill * 100)
+    if (k === 'theme' && travelling) val += ' · ' + t('onTheWay')
     if (k === 'opponent' && s.opponent)
       val += ' · ' + t(['올라운드|All-round', '공격|Attack', '수비|Defense'][s.opponent - 1])
     rows.push({ name, val, k })
@@ -158,6 +163,8 @@ export function layout(s, page, g, notice) {
     if (s.mode === 1) field('partner')
     if (s.mode !== 2) fields('level', 'goal')
     else fields('drill', 'space', 'pace')
+    field('theme')
+    if (notice) note(notice)
     action('gear', 'fit', 'setup')
     action('align', 'guidePage', 'lang')
     action('play', 'exit')
@@ -181,7 +188,7 @@ export function layout(s, page, g, notice) {
     note('손을 손잡이에 맞춘 뒤 놓으세요.|Align your hand with the grip, then release.')
     action('cancel')
   } else if (page === 'setup') {
-    fields('space', 'pace', 'theme', 'voice', 'sound', 'guide', 'read')
+    fields('space', 'pace', 'voice', 'sound', 'guide', 'read')
     if (notice) note(notice)
     action('forget')
     action('back', 'lang', 'reset')

@@ -4,6 +4,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { venue } from '../src/venue.js'
 import { hall } from './hall.js'
 import { umpire, loadUmpire } from './umpire.js'
+import { outdoors } from './stages.js'
+import { outside } from './outside.js'
 import { makeBird } from '../src/view.js'
 import { makeRacket } from '../src/arms/racket.js'
 import { makeImpact } from '../src/impact.js'
@@ -90,6 +92,7 @@ sun.position.set(-4, 7, 5)
 const rim = new T.DirectionalLight(0xaccfff, 1.9)
 rim.position.set(5, 3, -6)
 scene.add(hemi, sun, rim)
+const floodlit = [hemi, sun, rim].map((l) => [l.color.clone(), l.intensity, l.position.clone(), l.groundColor?.clone()])
 const panel = spatial(scene, s),
   bat = makeRacket(true),
   bird = makeBird(arena),
@@ -153,7 +156,10 @@ let xrActive = false,
   featured = 0,
   returnTo = 'lobby',
   shadow,
-  judge
+  judge,
+  places,
+  travelling = null,
+  journey = 0
 let lastTime = 0,
   elapsed = 0,
   frozen = false,
@@ -248,7 +254,7 @@ function show(page, note = '', align = false) {
   notice = note
   if (page !== 'calibrate') heldGrip = null
   featured = active ? game.lineup[0] : Math.max(0, s.opponent - 1)
-  ui.data = page ? layout(s, page, game, notice) : null
+  ui.data = page ? layout(s, page, game, notice, !!travelling) : null
   if (page === 'pause' || page === 'over') {
     const label = cadence.label(s.lang)
     if (label) ui.data.rows.splice(2, 0, { note: label })
@@ -272,7 +278,8 @@ function action(key, d = 0) {
     save()
     if (!s.voice) sound.stop()
     else if (key === 'voice') sound.preload()
-    if (key === 'theme') window.__applyCyberVenue?.(s.theme)
+    if (key === 'theme') travel(0.45)
+    if (key === 'sound') sound.place(here(), xrActive)
     if (key === 'hand' && active && game.mode === 1) game.ready()
     show(ui.page)
     return
@@ -302,6 +309,11 @@ function action(key, d = 0) {
       break
     case 'again':
     case 'play':
+      // The place comes first. Nobody wants it to change under their feet.
+      if (travelling) {
+        travelling.then(() => ui.page === 'lobby' && action('play'))
+        break
+      }
       active = true
       cadence.reset()
       xr.setFoveation(0.65)
@@ -331,9 +343,8 @@ function action(key, d = 0) {
       else
         for (const k of ui.page === 'gear'
           ? ['weight', 'balance', 'shaft', 'length', 'size', 'tension']
-          : ['space', 'pace', 'theme', 'sound', 'voice', 'guide', 'read', 'skill'])
+          : ['space', 'pace', 'sound', 'voice', 'guide', 'read', 'skill'])
           s[k] = defaultSettings[k]
-      window.__applyCyberVenue?.(s.theme)
       save()
       show(ui.page)
       break
@@ -341,6 +352,56 @@ function action(key, d = 0) {
     default:
       show(key)
   }
+}
+// Everything that differs between the hall and the open air.
+function dress(stage) {
+  arena.getObjectByName('End change').visible = !stage
+  window.__applyCyberVenue(s.theme === 1)
+  shadow.outdoors(stage?.shadow)
+  judge?.sit(stage)
+  sound.place(stage, xrActive)
+  // Daylight behind it. The shuttle must stay the brightest thing in view.
+  bird.head.children[0].material.emissiveIntensity = stage ? 3 : 1
+  const l = stage?.light
+  ;[hemi, sun, rim].forEach((o, i) => {
+    const [color, power, from, below] = floodlit[i],
+      own = l && [l.sky, l.sun, l.rim][i]
+    if (own) o.color.setHex(own[0])
+    else o.color.copy(color)
+    o.intensity = own ? own[1] : power
+    if (below) l ? o.groundColor.setHex(l.ground) : o.groundColor.copy(below)
+    if (i === 1) l ? o.position.fromArray(l.from) : o.position.copy(from)
+  })
+}
+const here = () => (places?.group ? outdoors(s.theme) : null)
+// Goes to the chosen place. `wait` lets someone flick past the others first.
+function travel(wait = 0) {
+  const index = s.theme,
+    stage = outdoors(index),
+    turn = ++journey
+  if (!stage || places.id === stage.id) {
+    travelling = null
+    // Either way, nothing that is still loading may arrive any more.
+    if (stage) places.load(stage)
+    else places.drop()
+    dress(stage)
+    return Promise.resolve()
+  }
+  const trip = (async () => {
+    if (wait) await new Promise((r) => setTimeout(r, wait * 1000))
+    if (turn !== journey) return
+    const there = await places.load(stage)
+    if (turn !== journey) return
+    travelling = null
+    if (!there) {
+      s.theme = 0
+      places.drop()
+    }
+    dress(there ? stage : null)
+    if (ui.page) show(ui.page, there ? '' : 'lostWay')
+  })()
+  travelling = trip
+  return trip
 }
 // Straight from PRESS START: a session may only open from a press.
 async function enterXR() {
@@ -365,6 +426,7 @@ async function enterXR() {
     cadence.reset()
     xr.setFoveation(0.65)
     xrActive = true
+    sound.place(here(), true)
     needAnchor = true
     menuPressed = false
     lastTime = 0
@@ -387,6 +449,7 @@ xr.addEventListener('sessionend', () => {
   sessionSpace?.removeEventListener('reset', recenter)
   sessionSpace = null
   xrActive = false
+  sound.place(null)
   game.eye = eyeLevel
   heldGrip = null
   swing.valid = false
@@ -595,6 +658,7 @@ function render(dt) {
     if (!ui.page && elapsed - impactAt > 0.03) hud()
   }
   judge?.update(dt, active ? game : null, head.p)
+  if (places?.group) places.time.value = elapsed
   burst.draw(dt, camera)
   renderer.render(scene, camera)
 }
@@ -655,7 +719,9 @@ async function boot() {
     // Not in view at the start. Upload now, not when the player first looks left.
     renderer.initTexture(judge.mesh.material.map)
   }
-  window.__applyCyberVenue(s.theme)
+  places = outside(renderer, arena)
+  dress(null)
+  await travel()
   const room = new RoomEnvironment(),
     pmrem = new T.PMREMGenerator(renderer)
   const env = pmrem.fromScene(room, 0.04, 0.1, 60, { size: 64 }).texture
@@ -727,6 +793,12 @@ async function boot() {
       strings,
       trail,
       bird: bird.obj,
+      get places() {
+        return places
+      },
+      get travelling() {
+        return travelling
+      },
       get umpire() {
         return judge
       },

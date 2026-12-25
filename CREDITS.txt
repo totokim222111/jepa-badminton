@@ -1,0 +1,325 @@
+The outdoor places in JEPA Badminton are made with these scans, from the
+OpenWorld Asset Library (https://openworld-assets.pages.dev/).
+They were changed: resized, retinted, arranged into scenes, lit, and rendered
+to the pictures and light meshes in assets/stages. Signs, banners, buildings
+of the flats and the welfare centre, and all sounds are our own.
+
+약수터, 산사 앞마당, 아파트 공터, 복지회관은 아래 에셋으로 만들었습니다.
+크기와 색을 바꾸고 배치해 렌더한 2차 저작물입니다.
+
+This file is written by tools/stages/credits.mjs.
+
+Asphalt031 PBR 재질 (4K CC0) (acg_asphalt031)
+  used in: 아파트 공터 / Apartment lot, 복지회관 / Welfare centre
+  attribution: 'Asphalt031 PBR Material' by Lennart Demes (ambientCG) via ambientCG (https://ambientcg.com/view?id=Asphalt031) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://ambientcg.com/view?id=Asphalt031
+
+Concrete034 PBR 재질 (4K CC0) (acg_concrete034)
+  used in: 아파트 공터 / Apartment lot, 약수터 / Mountain spring, 산사 앞마당 / Mountain temple, 복지회관 / Welfare centre
+  attribution: 'Concrete034 PBR Material' by Lennart Demes (ambientCG) via ambientCG (https://ambientcg.com/view?id=Concrete034) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://ambientcg.com/view?id=Concrete034
+
+Concrete047A PBR 재질 (4K CC0) (acg_concrete047a)
+  used in: 산사 앞마당 / Mountain temple
+  attribution: 'Concrete047A PBR Material' by Lennart Demes (ambientCG) via ambientCG (https://ambientcg.com/view?id=Concrete047A) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://ambientcg.com/view?id=Concrete047A
+
+Ground107 PBR 재질 (4K CC0) (acg_ground107)
+  used in: 약수터 / Mountain spring, 산사 앞마당 / Mountain temple
+  attribution: 'Ground107 PBR Material' by Lennart Demes (ambientCG) via ambientCG (https://ambientcg.com/view?id=Ground107) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://ambientcg.com/view?id=Ground107
+
+Ground111 PBR 재질 (4K CC0) (acg_ground111)
+  used in: 약수터 / Mountain spring, 산사 앞마당 / Mountain temple, 복지회관 / Welfare centre
+  attribution: 'Ground111 PBR Material' by Lennart Demes (ambientCG) via ambientCG (https://ambientcg.com/view?id=Ground111) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://ambientcg.com/view?id=Ground111
+
+PavingStones136 PBR 재질 (4K CC0) (acg_pavingstones136)
+  used in: 아파트 공터 / Apartment lot, 복지회관 / Welfare centre
+  attribution: 'PavingStones136 PBR Material' by Lennart Demes (ambientCG) via ambientCG (https://ambientcg.com/view?id=PavingStones136) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://ambientcg.com/view?id=PavingStones136
+
+Wood095 PBR 재질 (4K CC0) (acg_wood095)
+  used in: 약수터 / Mountain spring, 산사 앞마당 / Mountain temple, 복지회관 / Welfare centre
+  attribution: 'Wood095 PBR Material' by Lennart Demes (ambientCG) via ambientCG (https://ambientcg.com/view?id=Wood095) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://ambientcg.com/view?id=Wood095
+
+Wood098 PBR 재질 (4K CC0) (acg_wood098)
+  used in: 복지회관 / Welfare centre
+  attribution: 'Wood098 PBR Material' by Lennart Demes (ambientCG) via ambientCG (https://ambientcg.com/view?id=Wood098) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://ambientcg.com/view?id=Wood098
+
+담장-기와요소 (3) (kr_culture_00014782)
+  used in: 산사 앞마당 / Mountain temple
+  attribution: 본 저작물은 '한국문화정보원 / 문화체육관광부 (문화포털 공공누리 제1유형)'에서 작성하여 공공누리 제1유형으로 개방한 'Korea Culture 3D Asset (00014782) - 담장-기와요소 (3)'(한국문화정보원 (KCISA) / 문화체육관광부)을(를) 이용하였으며, 원본은 https://www.culture.go.kr/data/rlstdat/rlstdatDtlView.do?clrcsId=DCM00000000000014782&pageNo=1&category=D01 에서 무료로 다운받으실 수 있습니다. (Converted to glTF/GLB and optimized for Desktop/Web/VR tiers. 원 제공기관의 후원 또는 보증을 의미하지 않습니다.)
+  license: 공공누리 제1유형 (KOGL Type 1: 출처표시)
+  license_url: https://www.kogl.or.kr/info/licenseType1.do
+  source_url: https://www.culture.go.kr/data/rlstdat/rlstdatDtlView.do?clrcsId=DCM00000000000014782&pageNo=1&category=D01
+
+창원의집 - 팔각정 (kr_culture_00015487)
+  used in: 약수터 / Mountain spring
+  attribution: 본 저작물은 '한국문화정보원 / 문화체육관광부 (문화포털 공공누리 제1유형)'에서 작성하여 공공누리 제1유형으로 개방한 'Korea Culture 3D Asset (00015487) - 창원의집 - 팔각정'(한국문화정보원 (KCISA) / 문화체육관광부)을(를) 이용하였으며, 원본은 https://www.culture.go.kr/data/rlstdat/rlstdatDtlView.do?clrcsId=DCM00000000000015487&pageNo=1&category=D01 에서 무료로 다운받으실 수 있습니다. (Converted to glTF/GLB and optimized for Desktop/Web/VR tiers. 원 제공기관의 후원 또는 보증을 의미하지 않습니다.)
+  license: 공공누리 제1유형 (KOGL Type 1: 출처표시)
+  license_url: https://www.kogl.or.kr/info/licenseType1.do
+  source_url: https://www.culture.go.kr/data/rlstdat/rlstdatDtlView.do?clrcsId=DCM00000000000015487&pageNo=1&category=D01
+
+창원의집 - 효경문 (kr_culture_00015488)
+  used in: 산사 앞마당 / Mountain temple
+  attribution: 본 저작물은 '한국문화정보원 / 문화체육관광부 (문화포털 공공누리 제1유형)'에서 작성하여 공공누리 제1유형으로 개방한 'Korea Culture 3D Asset (00015488) - 창원의집 - 효경문'(한국문화정보원 (KCISA) / 문화체육관광부)을(를) 이용하였으며, 원본은 https://www.culture.go.kr/data/rlstdat/rlstdatDtlView.do?clrcsId=DCM00000000000015488&pageNo=1&category=D01 에서 무료로 다운받으실 수 있습니다. (Converted to glTF/GLB and optimized for Desktop/Web/VR tiers. 원 제공기관의 후원 또는 보증을 의미하지 않습니다.)
+  license: 공공누리 제1유형 (KOGL Type 1: 출처표시)
+  license_url: https://www.kogl.or.kr/info/licenseType1.do
+  source_url: https://www.culture.go.kr/data/rlstdat/rlstdatDtlView.do?clrcsId=DCM00000000000015488&pageNo=1&category=D01
+
+창원의집 - 다목적전각 (kr_culture_00015495)
+  used in: 산사 앞마당 / Mountain temple
+  attribution: 본 저작물은 '한국문화정보원 / 문화체육관광부 (문화포털 공공누리 제1유형)'에서 작성하여 공공누리 제1유형으로 개방한 'Korea Culture 3D Asset (00015495) - 창원의집 - 다목적전각'(한국문화정보원 (KCISA) / 문화체육관광부)을(를) 이용하였으며, 원본은 https://www.culture.go.kr/data/rlstdat/rlstdatDtlView.do?clrcsId=DCM00000000000015495&pageNo=1&category=D01 에서 무료로 다운받으실 수 있습니다. (Converted to glTF/GLB and optimized for Desktop/Web/VR tiers. 원 제공기관의 후원 또는 보증을 의미하지 않습니다.)
+  license: 공공누리 제1유형 (KOGL Type 1: 출처표시)
+  license_url: https://www.kogl.or.kr/info/licenseType1.do
+  source_url: https://www.culture.go.kr/data/rlstdat/rlstdatDtlView.do?clrcsId=DCM00000000000015495&pageNo=1&category=D01
+
+수원화성행궁-관목 (kr_culture_00021033)
+  used in: 아파트 공터 / Apartment lot, 약수터 / Mountain spring, 산사 앞마당 / Mountain temple, 복지회관 / Welfare centre
+  attribution: 본 저작물은 '한국문화정보원 / 문화체육관광부 (문화포털 공공누리 제1유형)'에서 작성하여 공공누리 제1유형으로 개방한 'Korea Culture 3D Asset (00021033) - 수원화성행궁-관목'(한국문화정보원 (KCISA) / 문화체육관광부)을(를) 이용하였으며, 원본은 https://www.culture.go.kr/data/rlstdat/rlstdatDtlView.do?clrcsId=DCM00000000000021033&pageNo=1&category=D01 에서 무료로 다운받으실 수 있습니다. (Converted to glTF/GLB and optimized for Desktop/Web/VR tiers. 원 제공기관의 후원 또는 보증을 의미하지 않습니다.)
+  license: 공공누리 제1유형 (KOGL Type 1: 출처표시)
+  license_url: https://www.kogl.or.kr/info/licenseType1.do
+  source_url: https://www.culture.go.kr/data/rlstdat/rlstdatDtlView.do?clrcsId=DCM00000000000021033&pageNo=1&category=D01
+
+수원화성행궁-암석_2 (kr_culture_00021036)
+  used in: 약수터 / Mountain spring
+  attribution: 본 저작물은 '한국문화정보원 / 문화체육관광부 (문화포털 공공누리 제1유형)'에서 작성하여 공공누리 제1유형으로 개방한 'Korea Culture 3D Asset (00021036) - 수원화성행궁-암석_2'(한국문화정보원 (KCISA) / 문화체육관광부)을(를) 이용하였으며, 원본은 https://www.culture.go.kr/data/rlstdat/rlstdatDtlView.do?clrcsId=DCM00000000000021036&pageNo=1&category=D01 에서 무료로 다운받으실 수 있습니다. (Converted to glTF/GLB and optimized for Desktop/Web/VR tiers. 원 제공기관의 후원 또는 보증을 의미하지 않습니다.)
+  license: 공공누리 제1유형 (KOGL Type 1: 출처표시)
+  license_url: https://www.kogl.or.kr/info/licenseType1.do
+  source_url: https://www.culture.go.kr/data/rlstdat/rlstdatDtlView.do?clrcsId=DCM00000000000021036&pageNo=1&category=D01
+
+홍천 희망리 삼층석탑(보물) (kr_culture_00021152)
+  used in: 산사 앞마당 / Mountain temple
+  attribution: 본 저작물은 '한국문화정보원 / 문화체육관광부 (문화포털 공공누리 제1유형)'에서 작성하여 공공누리 제1유형으로 개방한 'Korea Culture 3D Asset (00021152) - 홍천 희망리 삼층석탑(보물)'(한국문화정보원 (KCISA) / 문화체육관광부)을(를) 이용하였으며, 원본은 https://www.culture.go.kr/data/rlstdat/rlstdatDtlView.do?clrcsId=DCM00000000000021152&pageNo=1&category=D01 에서 무료로 다운받으실 수 있습니다. (Converted to glTF/GLB and optimized for Desktop/Web/VR tiers. 원 제공기관의 후원 또는 보증을 의미하지 않습니다.)
+  license: 공공누리 제1유형 (KOGL Type 1: 출처표시)
+  license_url: https://www.kogl.or.kr/info/licenseType1.do
+  source_url: https://www.culture.go.kr/data/rlstdat/rlstdatDtlView.do?clrcsId=DCM00000000000021152&pageNo=1&category=D01
+
+홍천 희망리 당간지주(보물) (kr_culture_00021153)
+  used in: 산사 앞마당 / Mountain temple
+  attribution: 본 저작물은 '한국문화정보원 / 문화체육관광부 (문화포털 공공누리 제1유형)'에서 작성하여 공공누리 제1유형으로 개방한 'Korea Culture 3D Asset (00021153) - 홍천 희망리 당간지주(보물)'(한국문화정보원 (KCISA) / 문화체육관광부)을(를) 이용하였으며, 원본은 https://www.culture.go.kr/data/rlstdat/rlstdatDtlView.do?clrcsId=DCM00000000000021153&pageNo=1&category=D01 에서 무료로 다운받으실 수 있습니다. (Converted to glTF/GLB and optimized for Desktop/Web/VR tiers. 원 제공기관의 후원 또는 보증을 의미하지 않습니다.)
+  license: 공공누리 제1유형 (KOGL Type 1: 출처표시)
+  license_url: https://www.kogl.or.kr/info/licenseType1.do
+  source_url: https://www.culture.go.kr/data/rlstdat/rlstdatDtlView.do?clrcsId=DCM00000000000021153&pageNo=1&category=D01
+
+홍천 물걸리 삼층석탑(보물) (kr_culture_00021166)
+  used in: 산사 앞마당 / Mountain temple
+  attribution: 본 저작물은 '한국문화정보원 / 문화체육관광부 (문화포털 공공누리 제1유형)'에서 작성하여 공공누리 제1유형으로 개방한 'Korea Culture 3D Asset (00021166) - 홍천 물걸리 삼층석탑(보물)'(한국문화정보원 (KCISA) / 문화체육관광부)을(를) 이용하였으며, 원본은 https://www.culture.go.kr/data/rlstdat/rlstdatDtlView.do?clrcsId=DCM00000000000021166&pageNo=1&category=D01 에서 무료로 다운받으실 수 있습니다. (Converted to glTF/GLB and optimized for Desktop/Web/VR tiers. 원 제공기관의 후원 또는 보증을 의미하지 않습니다.)
+  license: 공공누리 제1유형 (KOGL Type 1: 출처표시)
+  license_url: https://www.kogl.or.kr/info/licenseType1.do
+  source_url: https://www.culture.go.kr/data/rlstdat/rlstdatDtlView.do?clrcsId=DCM00000000000021166&pageNo=1&category=D01
+
+수원화성행궁 소나무 (kr_culture_00021196)
+  used in: 아파트 공터 / Apartment lot, 약수터 / Mountain spring, 산사 앞마당 / Mountain temple, 복지회관 / Welfare centre
+  attribution: 본 저작물은 '한국문화정보원 / 문화체육관광부 (문화포털 공공누리 제1유형)'에서 작성하여 공공누리 제1유형으로 개방한 'Korea Culture 3D Asset (00021196) - 수원화성행궁 소나무'(한국문화정보원 (KCISA) / 문화체육관광부)을(를) 이용하였으며, 원본은 https://www.culture.go.kr/data/rlstdat/rlstdatDtlView.do?clrcsId=DCM00000000000021196&pageNo=1&category=D01 에서 무료로 다운받으실 수 있습니다. (Converted to glTF/GLB and optimized for Desktop/Web/VR tiers. 원 제공기관의 후원 또는 보증을 의미하지 않습니다.)
+  license: 공공누리 제1유형 (KOGL Type 1: 출처표시)
+  license_url: https://www.kogl.or.kr/info/licenseType1.do
+  source_url: https://www.culture.go.kr/data/rlstdat/rlstdatDtlView.do?clrcsId=DCM00000000000021196&pageNo=1&category=D01
+
+국가유산청_국가유산_3D에셋_서라벌_천년왕경_석등_001 (kr_dgk_15165274)
+  used in: 산사 앞마당 / Mountain temple
+  attribution: 본 저작물은 '국가유산청 / 공공데이터포털 (data.go.kr)'에서 작성하여 공공누리 제1유형으로 개방한 'Korea Heritage 15165274 (15165274)'(국가유산청)을(를) 이용하였으며, 원본은 https://www.data.go.kr/data/15165274/fileData.do 에서 무료로 다운받으실 수 있습니다. (Converted to glTF/GLB and optimized for Desktop/Web/VR tiers. 원 제공기관의 후원 또는 보증을 의미하지 않습니다.)
+  license: 공공누리 제1유형 (KOGL Type 1: 출처표시)
+  license_url: https://www.kogl.or.kr/info/licenseType1.do
+  source_url: https://www.data.go.kr/data/15165274/fileData.do
+
+국가유산청_창경궁 문정전 실측모델링 (kr_dgk_changgyeonggung_jeongjeon_15114545)
+  used in: 산사 앞마당 / Mountain temple
+  attribution: 본 저작물은 '국가유산청 / 공공데이터포털 (data.go.kr)'에서 작성하여 공공누리 제1유형으로 개방한 'Korea Heritage Changgyeonggung Jeongjeon 15114545 (15114545)'(국가유산청)을(를) 이용하였으며, 원본은 https://www.data.go.kr/data/15114545/fileData.do 에서 무료로 다운받으실 수 있습니다. (Converted to glTF/GLB and optimized for Desktop/Web/VR tiers. 원 제공기관의 후원 또는 보증을 의미하지 않습니다.)
+  license: 공공누리 제1유형 (KOGL Type 1: 출처표시)
+  license_url: https://www.kogl.or.kr/info/licenseType1.do
+  source_url: https://www.data.go.kr/data/15114545/fileData.do
+
+Covered Car (산업시설) (ph_model_covered_car)
+  used in: 아파트 공터 / Apartment lot, 복지회관 / Welfare centre
+  attribution: 'Covered Car' by MP via Poly Haven (https://polyhaven.com/a/covered_car) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/covered_car
+
+Exterior Aircon Unit (산업시설) (ph_model_exterior_aircon_unit)
+  used in: 아파트 공터 / Apartment lot, 복지회관 / Welfare centre
+  attribution: 'Exterior Aircon Unit' by Monsta3D via Poly Haven (https://polyhaven.com/a/exterior_aircon_unit) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/exterior_aircon_unit
+
+Fern 02 (자연환경) (ph_model_fern_02)
+  used in: 약수터 / Mountain spring, 산사 앞마당 / Mountain temple
+  attribution: 'Fern 02' by Rob Tuytel, Rico Cilliers via Poly Haven (https://polyhaven.com/a/fern_02) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/fern_02
+
+Grass Medium 02 (자연환경) (ph_model_grass_medium_02)
+  used in: 약수터 / Mountain spring
+  attribution: 'Grass Medium 02' by Rico Cilliers via Poly Haven (https://polyhaven.com/a/grass_medium_02) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/grass_medium_02
+
+Jacaranda Tree (자연환경) (ph_model_jacaranda_tree)
+  used in: 아파트 공터 / Apartment lot, 약수터 / Mountain spring, 산사 앞마당 / Mountain temple, 복지회관 / Welfare centre
+  attribution: 'Jacaranda Tree' by Rob Tuytel, Rico Cilliers via Poly Haven (https://polyhaven.com/a/jacaranda_tree) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/jacaranda_tree
+
+Metal Trash Can (산업시설) (ph_model_metal_trash_can)
+  used in: 아파트 공터 / Apartment lot, 복지회관 / Welfare centre
+  attribution: 'Metal Trash Can' by GurJas Studios via Poly Haven (https://polyhaven.com/a/metal_trash_can) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/metal_trash_can
+
+Modular Street Seating (자연환경) (ph_model_modular_street_seating)
+  used in: 아파트 공터 / Apartment lot, 약수터 / Mountain spring, 복지회관 / Welfare centre
+  attribution: 'Modular Street Seating' by Stuart Attenborrow via Poly Haven (https://polyhaven.com/a/modular_street_seating) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/modular_street_seating
+
+Periwinkle Plant (자연환경) (ph_model_periwinkle_plant)
+  used in: 복지회관 / Welfare centre
+  attribution: 'Periwinkle Plant' by Amal Kumar via Poly Haven (https://polyhaven.com/a/periwinkle_plant) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/periwinkle_plant
+
+Pine Sapling Medium (자연환경) (ph_model_pine_sapling_medium)
+  used in: 약수터 / Mountain spring
+  attribution: 'Pine Sapling Medium' by Rob Tuytel, Rico Cilliers via Poly Haven (https://polyhaven.com/a/pine_sapling_medium) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/pine_sapling_medium
+
+Pine Tree 01 (자연환경) (ph_model_pine_tree_01)
+  used in: 약수터 / Mountain spring, 산사 앞마당 / Mountain temple, 복지회관 / Welfare centre
+  attribution: 'Pine Tree 01' by Rob Tuytel, Rico Cilliers via Poly Haven (https://polyhaven.com/a/pine_tree_01) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/pine_tree_01
+
+Planter Pot Clay (자연환경) (ph_model_planter_pot_clay)
+  used in: 복지회관 / Welfare centre
+  attribution: 'Planter Pot Clay' by Amal Kumar via Poly Haven (https://polyhaven.com/a/planter_pot_clay) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/planter_pot_clay
+
+Plastic Crate 02 (산업시설) (ph_model_plastic_crate_02)
+  used in: 아파트 공터 / Apartment lot
+  attribution: 'Plastic Crate 02' by Fabi_G via Poly Haven (https://polyhaven.com/a/plastic_crate_02) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/plastic_crate_02
+
+Plastic Monobloc Chair 01 (가구) (ph_model_plastic_monobloc_chair_01)
+  used in: 아파트 공터 / Apartment lot, 복지회관 / Welfare centre
+  attribution: 'Plastic Monobloc Chair 01' by Kuutti Siitonen via Poly Haven (https://polyhaven.com/a/plastic_monobloc_chair_01) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/plastic_monobloc_chair_01
+
+Rock Moss Set 01 (자연환경) (ph_model_rock_moss_set_01)
+  used in: 약수터 / Mountain spring
+  attribution: 'Rock Moss Set 01' by Kless Gyzen via Poly Haven (https://polyhaven.com/a/rock_moss_set_01) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/rock_moss_set_01
+
+Rock Moss Set 02 (자연환경) (ph_model_rock_moss_set_02)
+  used in: 약수터 / Mountain spring
+  attribution: 'Rock Moss Set 02' by Kless Gyzen via Poly Haven (https://polyhaven.com/a/rock_moss_set_02) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/rock_moss_set_02
+
+Root Cluster 01 (자연환경) (ph_model_root_cluster_01)
+  used in: 약수터 / Mountain spring
+  attribution: 'Root Cluster 01' by Jenelle van Heerden, Rico Cilliers via Poly Haven (https://polyhaven.com/a/root_cluster_01) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/root_cluster_01
+
+Shrub 02 (자연환경) (ph_model_shrub_02)
+  used in: 약수터 / Mountain spring, 산사 앞마당 / Mountain temple, 복지회관 / Welfare centre
+  attribution: 'Shrub 02' by Rico Cilliers via Poly Haven (https://polyhaven.com/a/shrub_02) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/shrub_02
+
+Street Lamp 01 (자연환경) (ph_model_street_lamp_01)
+  used in: 아파트 공터 / Apartment lot
+  attribution: 'Street Lamp 01' by Josh Dean via Poly Haven (https://polyhaven.com/a/street_lamp_01) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/street_lamp_01
+
+Trashbag (환경소품) (ph_model_trashbag)
+  used in: 아파트 공터 / Apartment lot
+  attribution: 'Trashbag' by Benny Weimer via Poly Haven (https://polyhaven.com/a/trashbag) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/trashbag
+
+Tree Stump 01 (자연환경) (ph_model_tree_stump_01)
+  used in: 약수터 / Mountain spring
+  attribution: 'Tree Stump 01' by Rob Tuytel via Poly Haven (https://polyhaven.com/a/tree_stump_01) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/tree_stump_01
+
+Utility Box 01 (산업시설) (ph_model_utility_box_01)
+  used in: 아파트 공터 / Apartment lot
+  attribution: 'Utility Box 01' by James Ray Cock via Poly Haven (https://polyhaven.com/a/utility_box_01) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/utility_box_01
+
+Water Manhole Cover (산업시설) (ph_model_water_manhole_cover)
+  used in: 아파트 공터 / Apartment lot
+  attribution: 'Water Manhole Cover' by Raunox via Poly Haven (https://polyhaven.com/a/water_manhole_cover) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/water_manhole_cover
+
+Wooden Picnic Table (가구) (ph_model_wooden_picnic_table)
+  used in: 복지회관 / Welfare centre
+  attribution: 'Wooden Picnic Table' by Ulan Cabanilla via Poly Haven (https://polyhaven.com/a/wooden_picnic_table) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/wooden_picnic_table
+
+Mossy Stone Wall PBR 재질 (ph_tex_mossy_stone_wall)
+  used in: 약수터 / Mountain spring
+  attribution: 'Mossy Stone Wall PBR' by Amal Kumar via Poly Haven (https://polyhaven.com/a/mossy_stone_wall) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/mossy_stone_wall
+
+Plastered Stone Wall PBR 텍스처 (ph_tex_plastered_stone_wall)
+  used in: 산사 앞마당 / Mountain temple
+  attribution: 'Plastered Stone Wall PBR Material' by Rob Tuytel via Poly Haven (https://polyhaven.com/a/plastered_stone_wall) — CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). No attribution required; credited for provenance.
+  license: CC0 1.0 Universal
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  source_url: https://polyhaven.com/a/plastered_stone_wall

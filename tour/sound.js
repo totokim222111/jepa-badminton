@@ -36,7 +36,8 @@ const scripts = [
     rally: ['아직 안 끝났습니다.', 'Not yet!'],
   },
 ]
-const court = '/src/audio/court.wav'
+const court = '/src/audio/court.wav',
+  handful = '/assets/stages/claps.ogg'
 export class Sound {
   constructor(s) {
     this.s = s
@@ -45,6 +46,7 @@ export class Sound {
     this.decoded = new Map()
     this.until = 0
     this.ear = { x: 0, z: 0, rx: 1, rz: 0 }
+    this.where = null
   }
   async unlock() {
     if (!this.ctx) {
@@ -54,6 +56,7 @@ export class Sound {
       this.values = new Float32Array(256)
       this.an.connect(this.ctx.destination)
       this.load(court)
+      this.load(handful)
       this.synth()
       this.preload()
     }
@@ -132,11 +135,16 @@ export class Sound {
   // Synchronous on purpose. Awaiting even a finished load would start the
   // sound only after the whole frame, physics and rendering included.
   fx(k, volume = 1, rate = 1, at = null) {
+    if (this.where && (k === 'cheer' || k === 'gasp')) return this.clap(volume)
     const buffer = this.decoded.get(court)
     if (!this.s.sound || !this.ctx || !cues[k] || !buffer) return
     const set = cues[k],
       [offset, duration] = set[Math.floor(Math.random() * set.length)]
     this.play(buffer, volume, rate, at, offset, duration)
+  }
+  clap(volume) {
+    const claps = this.decoded.get(handful)
+    if (this.s.sound && claps) this.play(claps, volume * 0.8, 0.96 + Math.random() * 0.08, null, 0, claps.duration)
   }
   strike(kind, power, grade, pitch, at, near = true) {
     const level = near ? 1 : 0.6
@@ -146,6 +154,32 @@ export class Sound {
     this.play(this.body, level * (0.12 + 0.75 * power * power), 1.12 - 0.2 * power, at, 0, 0.15)
     if (power > 0.35)
       this.play(this.crack, level * (power - 0.25) * (grade === 2 ? 0.95 : 0.6), 1, at, 0, 0.045)
+  }
+  // The air of a place, round and round. No stands outdoors, so no crowd: the
+  // few people about clap instead.
+  async place(stage, live) {
+    this.where = stage
+    const url = live && this.s.sound && stage ? '/assets/stages/' + stage.id + '/air.ogg' : null
+    if (url === (this.air?.url ?? null) || !this.ctx) return
+    const old = this.air,
+      now = this.ctx.currentTime
+    if (old) {
+      this.air = null
+      old.gain?.gain.setTargetAtTime(0, now, 0.25)
+      old.src?.stop(now + 1.2)
+    }
+    if (!url) return
+    const air = (this.air = { url }),
+      buffer = await this.load(url)
+    if (this.air !== air || !buffer) return
+    const src = (air.src = this.ctx.createBufferSource()),
+      gain = (air.gain = this.ctx.createGain())
+    src.buffer = buffer
+    src.loop = true
+    gain.gain.value = 0
+    gain.gain.setTargetAtTime(stage.air, this.ctx.currentTime, 0.6)
+    src.connect(gain).connect(this.ctx.destination)
+    src.start()
   }
   stop() {
     const prev = this.busy
